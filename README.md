@@ -6,15 +6,19 @@ Built in **Unity 6 (6000.3.20f1)** with C# as my undergraduate thesis project (S
 
 ![Arena strip](docs/arena.png)
 
+*The arena strip. In the Windows build the sky is transparent, so the desktop shows through behind the heroes.*
+
 ## Highlights
 
-- **Desktop overlay window.** Per-pixel transparency through DWM composition, click-through outside the play area (`WS_EX_TRANSPARENT` toggled by cursor position), draggable strip with a persisted position. See `Assets/Scripts/MiniBarHeroes/Platform/TaskbarOverlay.cs`.
+- **Desktop overlay window.** Per-pixel transparency through DWM composition, click-through decided per pixel under the cursor (`WS_EX_TRANSPARENT`), draggable strip with a persisted position. See `Assets/Scripts/MiniBarHeroes/Platform/TaskbarOverlay.cs`.
 - **Game systems.** Three hero classes, Portal stages at three difficulties, seal stones, 7-slot equipment, 6-gem decoration, Cube crafting, pets, loot tables, and a save system.
 - **Data-driven balance.** Every balance constant in code cites the thesis table it comes from (`Core/GameConfig.cs`, `Core/GameDatabase.cs`, `Battle/DamageMath.cs`).
 - **Editor tooling.** A scene builder writes the whole object tree into the scene, and a batchmode validator checks it headlessly (`Assets/Editor/`).
 - **Code size.** About 13.5k lines of C# across Core, Battle, Presentation, Platform, and UI layers.
 
-![Hero menu](docs/hero-menu.png)
+| Hero and Status | Hero and Portal |
+|---|---|
+| ![Hero and Status windows](docs/menu-status.png) | ![Hero and Portal windows](docs/menu-portal.png) |
 
 ## Project layout
 
@@ -38,4 +42,4 @@ A Windows build runs as the transparent overlay. The full implementation guide (
 
 ## Author
 
-Kevin Reinhard M. Hasim · [GitHub](https://github.com/KevinReinhardHasim) · [LinkedIn](https://www.linkedin.com/in/kevinreinhardmhasim/) · [itch.io](https://kevinreinhardhasim.itch.io)
+Kevin Reinhard Hasim · [GitHub](https://github.com/KevinReinhardHasim) · [LinkedIn](https://www.linkedin.com/in/kevinreinhardmhasim/) · [itch.io](https://kevinreinhardhasim.itch.io)
