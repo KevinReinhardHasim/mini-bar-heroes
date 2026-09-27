@@ -1,0 +1,421 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace MiniBarHeroes
+{
+    /// <summary>Data tersimpan satu pahlawan.</summary>
+    [Serializable]
+    public class HeroSave
+    {
+        public int   heroClass;              // HeroClass
+        public float exp;                    // EXP kumulatif
+        public int[] equipped = new int[5];  // uid item per EquipSlot, 0 = kosong
+        public int   upgHp;                  // jumlah pembelian peningkatan HP
+        public int   upgAtk;
+        public int   upgArmor;
+
+        public HeroClass Klass { get { return (HeroClass)heroClass; } }
+        public int Level { get { return GameConfig.LevelForExp(exp); } }
+    }
+
+    /// <summary>Pengaturan pemain (layar Settings, bagian 3.1.6).</summary>
+    [Serializable]
+    public class GameSettings
+    {
+        public float generalVolume  = 1.0f;
+        public float masterVolume   = 1.0f;
+        public float bgmVolume      = 0.6f;
+        public float sfxVolume      = 0.8f;
+        public float uiVolume       = 0.8f;   // suara tombol antarmuka
+        public bool  launchAtStartup;
+
+        // Pin: permainan selalu berada di atas jendela lain. Bila dimatikan,
+        // permainan tetap berjalan tetapi dapat tertutup aplikasi lain.
+        public bool  alwaysOnTop = true;
+
+        // Skala tampilan: indeks GameConfig.DisplayScaleNames (0 = 1x, 1 = 1,5x,
+        // 2 = 2x). Simpanan lama yang belum punya isian ini mulai dari 1x.
+        public int   displayScale = GameConfig.DefaultDisplayScale;
+
+        // Posisi jendela overlay hasil seretan pemain, beserta skala yang
+        // berlaku saat posisi itu dicatat. -1 berarti simpanan lama, yang
+        // posisinya milik jendela 2x.
+        public bool  hasWindowPos;
+        public int   windowX;
+        public int   windowY;
+        public int   windowPosScale = -1;
+
+        // True bila pita arena berada di tepi atas jendela, yaitu ketika
+        // jendela menu terbuka ke bawah pita.
+        public bool  windowArenaTop;
+
+        // Preferensi tampilan Inventory (Tabel 3.24).
+        public int   invFilter;               // 0=Semua 1=Senjata 2=Armor 3=Gem 4=Key Item
+        public int   invSort;                 // 0=Rarity 1=Jenis 2=Terbaru
+        public bool  invSortAscending;
+    }
+
+    /// <summary>
+    /// Seluruh data simpanan permainan: sumber daya, pahlawan, inventory,
+    /// kemajuan kampanye, dan pengaturan.
+    /// </summary>
+    [Serializable]
+    public class PlayerProfile
+    {
+        public int   version = 1;
+        public long  gold;
+        public int   nextUid = 1;
+
+        public HeroSave[]         heroes    = new HeroSave[GameConfig.HeroCount];
+        public List<ItemInstance> inventory = new List<ItemInstance>();
+
+        /// <summary>Urutan formasi: formation[posisi] = indeks pahlawan.</summary>
+        public int[] formation = { 0, 1, 2 };
+
+        /// <summary>Status penyelesaian 3 tingkat kesulitan x 30 stage.</summary>
+        public bool[] cleared = new bool[3 * GameConfig.TotalStages];
+
+        public int difficultyUnlocked;      // 0=Easy, 1=Medium, 2=Hard
+        public int selectedDifficulty;
+        public int currentDungeon = 1;
+        public int currentStage   = 1;
+
+        public string lastPlayedUtc = "";
+
+        public GameSettings settings = new GameSettings();
+
+        // Statistik ringkas (untuk layar Death & About).
+        public long totalKills;
+        public long totalGoldEarned;
+
+        // ============================================================
+        //  Pembuatan profil baru
+        // ============================================================
+        public static PlayerProfile CreateNew()
+        {
+            PlayerProfile p = new PlayerProfile();
+            for (int i = 0; i < GameConfig.HeroCount; i++)
+                p.heroes[i] = new HeroSave { heroClass = i, exp = 0f };
+            p.formation = new int[] { (int)HeroClass.Warrior, (int)HeroClass.Sorcerer, (int)HeroClass.Archer };
+            p.gold = 0;
+            p.lastPlayedUtc = DateTime.UtcNow.ToString("o");
+            return p;
+        }
+
+        // ============================================================
+        //  Kemajuan kampanye
+        // ============================================================
+        public static int ClearIndex(Difficulty d, int dungeon, int stage)
+        {
+            return (int)d * GameConfig.TotalStages
+                 + (dungeon - 1) * GameConfig.StagesPerDungeon + (stage - 1);
+        }
+
+        public bool IsCleared(Difficulty d, int dungeon, int stage)
+        {
+            int i = ClearIndex(d, dungeon, stage);
+            return i >= 0 && i < cleared.Length && cleared[i];
+        }
+
+        public void SetCleared(Difficulty d, int dungeon, int stage)
+        {
+            int i = ClearIndex(d, dungeon, stage);
+            if (i >= 0 && i < cleared.Length) cleared[i] = true;
+        }
+
+        public bool AllStagesCleared(Difficulty d)
+        {
+            for (int dg = 1; dg <= GameConfig.DungeonCount; dg++)
+                for (int st = 1; st <= GameConfig.StagesPerDungeon; st++)
+                    if (!IsCleared(d, dg, st)) return false;
+            return true;
+        }
+
+        /// <summary>
+        /// Sebuah stage terbuka bila stage sebelumnya sudah dituntaskan pada
+        /// tingkat kesulitan yang sama. Stage 1-1 selalu terbuka.
+        /// </summary>
+        public bool IsStageUnlocked(Difficulty d, int dungeon, int stage)
+        {
+            if ((int)d > difficultyUnlocked) return false;
+            if (dungeon == 1 && stage == 1) return true;
+            if (stage > 1) return IsCleared(d, dungeon, stage - 1);
+            return IsCleared(d, dungeon - 1, GameConfig.StagesPerDungeon);
+        }
+
+        /// <summary>Membuka tingkat kesulitan berikutnya bila seluruh stage tuntas.</summary>
+        public void RefreshDifficultyUnlock()
+        {
+            if (difficultyUnlocked < 1 && AllStagesCleared(Difficulty.Easy))   difficultyUnlocked = 1;
+            if (difficultyUnlocked < 2 && AllStagesCleared(Difficulty.Medium)) difficultyUnlocked = 2;
+        }
+
+        // ============================================================
+        //  Inventory
+        // ============================================================
+        public bool InventoryFull { get { return inventory.Count >= GameConfig.InventoryCapacity; } }
+
+        /// <summary>
+        /// Menambah barang ke tas. Barang yang sama persis menumpuk pada petak
+        /// yang sudah ada selama tumpukannya belum penuh, sehingga tas baru
+        /// dianggap penuh ketika tidak ada tumpukan yang muat lagi.
+        /// </summary>
+        public bool AddItem(ItemInstance item)
+        {
+            if (item == null) return false;
+
+            ItemInstance tumpukan = StackFor(item);
+            if (tumpukan != null)
+            {
+                tumpukan.count++;
+                return true;
+            }
+
+            if (InventoryFull) return false;
+            item.uid = nextUid++;
+            item.order = item.uid;      // uid menaik = urutan perolehan
+            if (item.count < 1) item.count = 1;
+            inventory.Add(item);
+            return true;
+        }
+
+        /// <summary>Tumpukan yang masih muat untuk barang ini, atau null.</summary>
+        ItemInstance StackFor(ItemInstance item)
+        {
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                ItemInstance it = inventory[i];
+                if (it.count < GameConfig.StackMax && it.SameAs(item) && !IsEquipped(it.uid))
+                    return it;
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// Mengambil satu barang dari sebuah tumpukan dan mengembalikan uid
+        /// barang tunggal itu. Dipakai saat perlengkapan dipasang: yang dipakai
+        /// pahlawan selalu barang tunggal, sisa tumpukannya tetap di tas.
+        /// </summary>
+        public int TakeOne(int uid)
+        {
+            ItemInstance it = FindItem(uid);
+            if (it == null) return 0;
+            if (it.count <= 1) return uid;
+
+            it.count--;
+            ItemInstance satu = it.CloneOne();
+            satu.uid = nextUid++;
+            inventory.Add(satu);
+            return satu.uid;
+        }
+
+        /// <summary>Mengurangi satu barang dari tumpukan; petaknya hilang bila habis.</summary>
+        public void RemoveOne(int uid)
+        {
+            ItemInstance it = FindItem(uid);
+            if (it == null) return;
+            if (it.count > 1) it.count--;
+            else RemoveItem(uid);
+        }
+
+        /// <summary>Mengurangi beberapa barang sekaligus dari satu tumpukan.</summary>
+        public void RemoveMany(int uid, int jumlah)
+        {
+            for (int i = 0; i < jumlah; i++) RemoveOne(uid);
+        }
+
+        /// <summary>
+        /// Menggabungkan kembali barang tunggal ke tumpukan yang sama, dipakai
+        /// setelah perlengkapan dilepas sehingga tas tidak penuh oleh petak
+        /// berisi satu barang.
+        /// </summary>
+        public void MergeBack(int uid)
+        {
+            ItemInstance it = FindItem(uid);
+            if (it == null || it.count != 1 || IsEquipped(uid)) return;
+
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                ItemInstance lain = inventory[i];
+                if (lain == it || lain.count >= GameConfig.StackMax) continue;
+                if (IsEquipped(lain.uid) || !lain.SameAs(it)) continue;
+
+                lain.count++;
+                RemoveItem(uid);
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Merapikan seluruh tas: barang yang sama persis digabungkan menjadi
+        /// tumpukan berisi paling banyak GameConfig.StackMax. Dipanggil sekali
+        /// saat simpanan dimuat, sebab simpanan lama menyimpan tiap barang pada
+        /// petaknya sendiri.
+        /// </summary>
+        public int RestackAll()
+        {
+            int digabung = 0;
+
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                ItemInstance dasar = inventory[i];
+                if (IsEquipped(dasar.uid)) continue;
+
+                for (int j = inventory.Count - 1; j > i; j--)
+                {
+                    ItemInstance lain = inventory[j];
+                    if (dasar.count >= GameConfig.StackMax) break;
+                    if (IsEquipped(lain.uid) || !dasar.SameAs(lain)) continue;
+
+                    int pindah = Mathf.Min(lain.count, GameConfig.StackMax - dasar.count);
+                    dasar.count += pindah;
+                    lain.count  -= pindah;
+                    digabung    += pindah;
+
+                    if (lain.count <= 0) inventory.RemoveAt(j);
+                }
+            }
+            return digabung;
+        }
+
+        /// <summary>Jumlah barang pada sebuah tumpukan.</summary>
+        public int CountOf(int uid)
+        {
+            ItemInstance it = FindItem(uid);
+            return it != null ? Mathf.Clamp(it.count, 1, GameConfig.StackMax) : 0;
+        }
+
+        public ItemInstance FindItem(int uid)
+        {
+            if (uid <= 0) return null;
+            for (int i = 0; i < inventory.Count; i++)
+                if (inventory[i].uid == uid) return inventory[i];
+            return null;
+        }
+
+        public void RemoveItem(int uid)
+        {
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                if (inventory[i].uid == uid) { inventory.RemoveAt(i); return; }
+            }
+        }
+
+        /// <summary>Apakah item sedang terpasang pada salah satu pahlawan.</summary>
+        public bool IsEquipped(int uid)
+        {
+            for (int h = 0; h < heroes.Length; h++)
+            {
+                HeroSave hs = heroes[h];
+                if (hs == null) continue;
+                for (int s = 0; s < hs.equipped.Length; s++)
+                    if (hs.equipped[s] == uid) return true;
+            }
+            return false;
+        }
+
+        public List<ItemInstance> ItemsOfKind(ItemKind kind)
+        {
+            List<ItemInstance> list = new List<ItemInstance>();
+            for (int i = 0; i < inventory.Count; i++)
+                if (inventory[i].Kind == kind) list.Add(inventory[i]);
+            return list;
+        }
+
+        public int CountSeal(SealStone s)
+        {
+            int n = 0;
+            for (int i = 0; i < inventory.Count; i++)
+                if (inventory[i].Kind == ItemKind.BatuSegel && inventory[i].Seal == s) n++;
+            return n;
+        }
+
+        /// <summary>Mengonsumsi satu Batu Segel untuk memasuki stage bos.</summary>
+        public bool ConsumeSeal(SealStone s)
+        {
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                if (inventory[i].Kind == ItemKind.BatuSegel && inventory[i].Seal == s)
+                {
+                    inventory.RemoveAt(i);
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        // ============================================================
+        //  Perhitungan atribut pahlawan
+        // ============================================================
+
+        /// <summary>
+        /// Atribut pahlawan tanpa equipment dan gem, yaitu hasil Level dan
+        /// peningkatan Gold saja. Dipakai panel STATUS TOTAL untuk memisahkan
+        /// nilai dasar dari tambahan yang berasal dari item.
+        /// </summary>
+        public StatBlock ComputeBaseStats(int heroIndex)
+        {
+            return ComputeStats(heroIndex, false);
+        }
+
+        /// <summary>Atribut akhir pahlawan: Level + peningkatan Gold + equipment + gem.</summary>
+        public StatBlock ComputeStats(int heroIndex)
+        {
+            return ComputeStats(heroIndex, true);
+        }
+
+        StatBlock ComputeStats(int heroIndex, bool includeItems)
+        {
+            HeroSave hs = heroes[heroIndex];
+            HeroDef  def = GameDatabase.Hero(hs.Klass);
+            int level = hs.Level;
+            float g = 1f + GameConfig.LevelGrowthPerLvl * (level - 1);
+            float g2 = GameConfig.ScaleSecondaryStats ? g : 1f;
+
+            StatBlock sb = new StatBlock
+            {
+                MaxHp       = def.Hp     * g,
+                Armor       = def.Armor  * g,
+                Attack      = def.Attack * g,
+                AttackSpeed = def.AtkSpeed   * g2,
+                CritChance  = def.CritChance * g2,
+                CritDamage  = def.CritDamage * g2,
+                CooldownRed = 0f,
+                MoveSpeed   = def.MoveSpeed  * g2,
+                Dodge       = 0f
+            };
+
+            // Status dasar hanya berasal dari Level. Gold tidak lagi dapat
+            // dipakai untuk menaikkan status pahlawan.
+
+            // Equipment beserta gem pada slot dekorasinya.
+            for (int s = 0; includeItems && s < hs.equipped.Length; s++)
+            {
+                ItemInstance it = FindItem(hs.equipped[s]);
+                if (it == null || it.Kind != ItemKind.Equipment) continue;
+                List<StatMod> mods = it.TotalStats();
+                for (int m = 0; m < mods.Count; m++) sb.Add(mods[m].Type, mods[m].Value);
+            }
+
+            sb.Clamp();
+            return sb;
+        }
+
+        /// <summary>Indeks pahlawan menurut posisi formasi (0 = terdepan).</summary>
+        public int HeroAtPosition(int position)
+        {
+            if (formation == null || formation.Length != GameConfig.HeroCount)
+                formation = new int[] { 0, 1, 2 };
+            return Mathf.Clamp(formation[Mathf.Clamp(position, 0, 2)], 0, GameConfig.HeroCount - 1);
+        }
+
+        public void SwapFormation(int posA, int posB)
+        {
+            if (posA == posB) return;
+            int tmp = formation[posA];
+            formation[posA] = formation[posB];
+            formation[posB] = tmp;
+        }
+    }
+}
