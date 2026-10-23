@@ -42,7 +42,6 @@ crashlytics-buildid.txt
 *.unitypackage
 *.app
 
-# Local tooling
-.claude/
+# OS files
 .DS_Store
 Thumbs.db

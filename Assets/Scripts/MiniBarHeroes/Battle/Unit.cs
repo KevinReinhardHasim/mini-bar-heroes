@@ -84,6 +84,18 @@ namespace MiniBarHeroes
         float _lungeAmount;
         Color _baseColor = Color.white;
 
+        // Animasi frame dari aset asli. Selama unit memakai gambar placeholder,
+        // _idle bernilai null dan tubuhnya hanya diayun-ayunkan.
+        Sprite   _idle;
+        Sprite[] _walk   = new Sprite[0];
+        Sprite[] _attack = new Sprite[0];
+        Sprite   _pose;
+        float    _poseTimer;
+        float    _walkClock;
+
+        /// <summary>Jumlah frame jalan per detik.</summary>
+        const float WalkFps = 6f;
+
         /// <summary>Diisi turunan: true selama unit sedang bergerak (untuk animasi jalan).</summary>
         protected bool Walking;
 
@@ -100,6 +112,26 @@ namespace MiniBarHeroes
         {
             get { return new Vector2(_bodyHalfWidth, _bodyHeight * 0.5f); }
         }
+
+        /// <summary>
+        /// Setengah lebar kotak badan untuk gambar dan tinggi tertentu. Kotak
+        /// badan sedikit lebih ramping dari gambarnya agar tembakan terasa adil,
+        /// tetapi cukup lebar sehingga tidak pernah tertembus.
+        /// </summary>
+        public static float BodyHalfWidthFor(Sprite sprite, float targetHeight)
+        {
+            float h = sprite != null && sprite.bounds.size.y > 0.0001f ? sprite.bounds.size.y : 1f;
+            float spriteW = sprite != null ? sprite.bounds.size.x * targetHeight / h : targetHeight * 0.6f;
+            return Mathf.Clamp(spriteW * 0.34f, 0.22f, targetHeight * 0.45f);
+        }
+
+        /// <summary>
+        /// Jarak tambahan saat pahlawan mengukur jangkauannya ke unit ini.
+        /// Bernilai 0 untuk musuh biasa; bos yang bertubuh lebar diukur dari
+        /// tepi badannya, sehingga pahlawan jarak dekat tidak berdiri di dalam
+        /// gambar bos.
+        /// </summary>
+        public virtual float ReachAllowance { get { return 0f; } }
 
         /// <summary>Unit yang terakhir memberi damage, dipakai untuk membagi Experience.</summary>
         public Unit LastAttacker { get; private set; }
@@ -131,16 +163,14 @@ namespace MiniBarHeroes
             Body.sortingOrder = sortingOrder;
             Body.flipX = flipX;
             _baseColor = Body.color;
+            _idle = null;
 
             float h = sprite != null && sprite.bounds.size.y > 0.0001f ? sprite.bounds.size.y : 1f;
             float scale = targetHeight / h;
             bodyGo.transform.localScale = new Vector3(scale, scale, 1f);
 
             _bodyHeight = targetHeight;
-            float spriteW = sprite != null ? sprite.bounds.size.x * scale : targetHeight * 0.6f;
-            // Kotak badan sedikit lebih ramping dari gambarnya agar tembakan
-            // terasa adil, tetapi cukup lebar sehingga tidak pernah tertembus.
-            _bodyHalfWidth = Mathf.Clamp(spriteW * 0.34f, 0.22f, targetHeight * 0.45f);
+            _bodyHalfWidth = BodyHalfWidthFor(sprite, targetHeight);
 
             // Seluruh sprite karakter memakai pivot bawah-tengah, sehingga
             // setelah diskalakan karakter otomatis berdiri tepat di y = 0.
@@ -161,6 +191,63 @@ namespace MiniBarHeroes
                                    sortingOrder + 5);
         }
 
+        /// <summary>
+        /// Memasang frame animasi aset asli: gambar diam (sprite saat
+        /// BuildVisual), frame jalan, dan frame serang. Seluruh frame satu
+        /// karakter sudah diperkecil dengan skala yang sama dan berpivot di
+        /// tengah kakinya, sehingga ukuran dan pijakannya tidak berubah saat
+        /// frame berganti.
+        /// </summary>
+        protected void SetFrames(Sprite[] walk, Sprite[] attack)
+        {
+            _idle   = Body != null ? Body.sprite : null;
+            _walk   = walk   ?? new Sprite[0];
+            _attack = attack ?? new Sprite[0];
+        }
+
+        /// <summary>True bila unit ini memakai frame animasi aset asli.</summary>
+        protected bool HasFrames { get { return _idle != null; } }
+
+        /// <summary>Warna dasar tubuh, misalnya rona varian musuh.</summary>
+        protected void SetBodyColor(Color c)
+        {
+            _baseColor = c;
+            if (Body != null) Body.color = c;
+        }
+
+        /// <summary>Menahan satu frame selama durasi tertentu, lalu kembali diam/jalan.</summary>
+        protected void HoldPose(Sprite s, float duration)
+        {
+            if (s == null || _idle == null) return;
+            _pose = s;
+            _poseTimer = Mathf.Max(0.02f, duration);
+            Body.sprite = s;
+        }
+
+        /// <summary>Frame ancang-ancang (frame serang pertama) sebelum pukulan.</summary>
+        protected void PoseWindup(float duration)
+        {
+            if (_attack.Length > 0) HoldPose(_attack[0], duration + 0.15f);
+        }
+
+        /// <summary>Frame pukulan (frame serang terakhir) saat serangan mengenai.</summary>
+        protected void PoseStrike(float duration)
+        {
+            if (_attack.Length > 0) HoldPose(_attack[_attack.Length - 1], duration);
+        }
+
+        /// <summary>Lama ancang-ancang serangan untuk selang serang tertentu.</summary>
+        protected static float WindupFor(float interval)
+        {
+            return Mathf.Clamp(interval * 0.35f, 0.06f, 0.2f);
+        }
+
+        /// <summary>Lama frame pukulan ditahan untuk selang serang tertentu.</summary>
+        protected static float StrikeFor(float interval)
+        {
+            return Mathf.Clamp(interval * 0.6f, 0.1f, 0.3f);
+        }
+
         protected virtual void Update()
         {
             float dt = Time.deltaTime;
@@ -173,8 +260,34 @@ namespace MiniBarHeroes
                                             Mathf.Clamp01(_flash));
             }
 
+            AnimateFrames(dt);
             AnimateBody(dt);
             if (Bar != null && !IsDead) Bar.SetRatio(HpRatio);
+        }
+
+        /// <summary>Memilih frame: pose serang bila sedang ditahan, lalu jalan, lalu diam.</summary>
+        void AnimateFrames(float dt)
+        {
+            if (_idle == null || Body == null) return;
+
+            Sprite s;
+            if (_poseTimer > 0f)
+            {
+                _poseTimer -= dt;
+                s = _pose;
+            }
+            else if (Walking && _walk.Length > 0)
+            {
+                _walkClock += dt;
+                s = _walk[(int)(_walkClock * WalkFps) % _walk.Length];
+            }
+            else
+            {
+                _walkClock = 0f;
+                s = _idle;
+            }
+
+            if (Body.sprite != s) Body.sprite = s;
         }
 
         /// <summary>Ayunan halus saat berjalan dan sentakan kecil saat menyerang.</summary>
@@ -185,8 +298,12 @@ namespace MiniBarHeroes
             if (Walking) _bobPhase += dt * 7.5f;
             else         _bobPhase = Mathf.MoveTowards(_bobPhase, Mathf.Round(_bobPhase / Mathf.PI) * Mathf.PI, dt * 6f);
 
-            float bob  = Walking ? Mathf.Abs(Mathf.Sin(_bobPhase)) * 0.045f : 0f;
-            float tilt = Walking ? Mathf.Sin(_bobPhase) * 1.6f : 0f;
+            // Frame jalan aset asli sudah menggambarkan langkah, jadi tubuhnya
+            // cukup diayun tipis tanpa dimiringkan. Unit tanpa frame jalan
+            // (misalnya musuh jarak jauh) tetap diayun dan dimiringkan.
+            bool langkah = _walk.Length > 0;
+            float bob  = Walking ? Mathf.Abs(Mathf.Sin(_bobPhase)) * (langkah ? 0.02f : 0.045f) : 0f;
+            float tilt = Walking && !langkah ? Mathf.Sin(_bobPhase) * 1.6f : 0f;
 
             if (_lungeAmount > 0f) _lungeAmount = Mathf.MoveTowards(_lungeAmount, 0f, dt * 5f);
             float dir = IsHero ? 1f : -1f;
@@ -201,12 +318,20 @@ namespace MiniBarHeroes
         // ============================================================
         //  Kerusakan
         // ============================================================
+
+        /// <summary>
+        /// Atribut yang dipakai saat unit ini diserang. Turunan dapat menaikkan
+        /// sementara nilainya, misalnya Pertahanan Kapitan Jonker yang berlipat
+        /// dua selama Peningkatan Hebat.
+        /// </summary>
+        protected virtual StatBlock DefenseStats { get { return Stats; } }
+
         public DamageResult ReceiveAttack(float rawAttack, StatBlock attacker, bool canCrit, Unit source = null)
         {
             if (IsDead) return new DamageResult();
             if (source != null) LastAttacker = source;
 
-            DamageResult res = DamageMath.Compute(rawAttack, attacker, Stats, canCrit);
+            DamageResult res = DamageMath.Compute(rawAttack, attacker, DefenseStats, canCrit);
             if (res.Dodged)
             {
                 if (Battle != null)

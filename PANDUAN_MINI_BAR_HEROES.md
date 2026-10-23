@@ -118,60 +118,49 @@ ditampilkan langsung di atas kepalanya.
 
 ## 5. Aset karakter
 
-Sprite **Larasati (Archer)** sudah memakai rancangan visual dari dokumen
-(Gambar 3.7), diekstraksi dan dihapus latarnya, tersimpan di
-`Assets/Resources/Art/hero_Archer.png` dengan pivot bawah-tengah.
-
-Karakter lain masih memakai sprite pixel art prosedural sebagai placeholder.
-Untuk menggantinya, letakkan PNG di `Assets/Resources/Art/` dengan nama kunci:
+Sejak 21 Oktober 2026 seluruh karakter, ikon, dan latar memakai aset "War of Batavia" karya
+Kevin Tanudjaja (DKV). Rincian pemasangannya ada pada bagian 26. Berkas di
+`Assets/Resources/Art/` dibaca menurut nama kuncinya; bila sebuah berkas tidak ada, permainan
+memakai gambar placeholder buatan kode.
 
 ```
-hero_Warrior      hero_Archer      hero_Sorcerer
-weapon_Warrior    weapon_Archer    weapon_Sorcerer
-enemy_Melee_0     enemy_Melee_1    enemy_Ranged_0   enemy_Ranged_1
-enemyweapon_Melee enemyweapon_Ranged
-boss_1            boss_2           boss_3
-proj_arrow        proj_bolt        shadow
-gem_Delima  gem_Topaz  gem_Zamrud  gem_Safir  gem_Ametis  gem_Oniks
-chest_Biasa       chest_Bos
-seal_Fajar        seal_Senja       seal_Purnama
-equip_Senjata_Warrior ... equip_Sepatu_Sorcerer
-sky_1 sky_2 sky_3   skyline_1_0 skyline_1_1 ...   floor_1 floor_2 floor_3
-logo_fti          logo_gamedev
+hero_Tanker  hero_Warrior  hero_Thrower            gambar diam, sekaligus awalan frame
+hero_<Kelas>_walk_0/1  hero_<Kelas>_attack_0/1     frame jalan dan serang
+potret_<Kelas>                                     potret untuk tab pahlawan
+enemy_Melee_d1  enemy_Ranged_d1 (+ _walk_N, _attack_N)   musuh biasa per babak
+boss_1  boss_2 (+ _attack_N, _ultimate_N)          bos per babak
+proj_spear  fx_tebasan_Warrior                     tombak Sultan Agung, tebasan Sultan Ageng
+skill_<id skill>                                   ikon kemampuan, misalnya skill_tanker_guard
+equip_Senjata_<Kelas>_<1-5>  equip_<Slot>_<1-5>    ubin perlengkapan per tingkat
+gem_<Batu Magis>_<1-5>  chest_Biasa  chest_Bos     ubin Batu Magis dan Peti Harta
+ui_emas  ui_pengalaman  logo_utama  logo_mbh       ikon antarmuka dan logo
+bg_<1-3>_langit_kosong  floor_<1-3>                latar dan lantai arena
 ```
 
 Syarat berkas sprite karakter:
 
-- **Pivot bawah-tengah** (Sprite Editor: Custom, X 0,5 / Y 0). Sistem otomatis
-  menskalakan sprite agar tingginya sesuai tinggi karakter yang ditentukan, jadi
-  resolusi aslinya bebas.
+- **Pivot di tengah kaki** (Sprite Editor: Custom, Y 0). Sistem menskalakan gambar diam agar
+  tingginya sesuai tinggi karakter, dan frame lain memakai skala yang sama, jadi semua frame satu
+  karakter harus diperkecil dengan faktor yang sama.
+- Semua frame karakter menghadap **kanan**; musuh dan bos dicerminkan di arena.
 - Latar transparan (Alpha Is Transparency aktif).
 
 ### Latar belakang arena
 
-Latar belakang dipasang sebagai **satu panorama utuh per dungeon**, bukan
-lapisan terpisah:
-
-| Berkas | Dungeon |
+| Berkas | Babak |
 |---|---|
-| `Assets/Resources/Art/bg_1.png` | Dungeon 1 - Era Portugis |
-| `Assets/Resources/Art/bg_2.png` | Dungeon 2 - Era VOC *(sudah terpasang)* |
-| `Assets/Resources/Art/bg_3.png` | Dungeon 3 - Era Kekaisaran Jepang |
+| `bg_1_langit_kosong.png` + `floor_1.png` | Babak 1 - Benteng Holandia |
+| `bg_2_langit_kosong.png` + `floor_2.png` | Babak 2 - Teluk Banten |
+| `bg_3_langit_kosong.png` + `floor_3.png` | Babak 3 - Pejongkoran |
 
 Ketentuan aset:
 
-- Tinggi bebas; gambar otomatis diskalakan setinggi arena. Rasio yang pas
-  sekitar **5:1** (contoh terpasang 806 x 160 px).
-- **Garis tanah** tempat karakter berpijak harus berada pada 1/8 tinggi gambar
-  dari tepi bawah. Bila berbeda, ubah `GameConfig.BackgroundGroundFraction`.
-- Import settings: Filter Mode **Point**, Compression **None**, Pivot **Center**.
-- Selama panorama sebuah dungeon belum ada, sistem memakai panorama dungeon
-  lain yang tersedia sebagai pengganti sementara.
-
-Panorama diulang berderet **tanpa dicerminkan**. Versi yang dipakai adalah
-`bg_N_tanpa_langit.png`: langitnya dibuat tipis dan ujung kanannya sudah
-dibaurkan ke ujung kiri sehingga bisa diulang tanpa garis sambungan. Rinciannya
-ada pada bagian 15.
+- Panorama 2928 x 352 px, langitnya sudah dihapus (alfa 0) sehingga aplikasi di belakang
+  permainan terlihat dan bisa diklik. Garis tanahnya pada 1/8 tinggi gambar dari tepi bawah
+  (`GameConfig.BackgroundGroundFraction`).
+- Pita lantai setinggi 52 px; tingginya menentukan garis pijak karakter.
+- Import settings: Filter Mode **Bilinear**, Generate Mip Maps aktif, Max Size 4096 untuk panorama.
+- Panorama diulang berderet **tanpa dicerminkan**; lantai diulang bergantian dicerminkan.
 
 Lapisan prosedural (`sky_*`, `skyline_*`, `floor_*`) tetap dipakai sebagai
 cadangan bila tidak ada satu pun berkas `bg_*`.
@@ -401,7 +390,7 @@ pertarungan tetap jelas terbaca.
 
 | Sebelumnya | Sekarang |
 |---|---|
-| HERO / Warrior / Sorcerer / Archer | PAHLAWAN / Kesatria / Penyihir / Pemanah |
+| HERO / Tanker / Thrower / Warrior | PAHLAWAN / Petarung / Pelempar / Pejuang (sejak bagian 23; sebelumnya Kesatria / Penyihir / Pemanah) |
 | Inventory / Formation | Tas / Formasi |
 | CUBE / Synthesis / Alchemy / Decoration / Removal | KUBUS / Penggabungan / Peleburan / Penyematan / Pelepasan |
 | SETTINGS / General / Graphic / Audio / Others | PENGATURAN / Umum / Grafik / Suara / Lainnya |
@@ -983,3 +972,300 @@ Tangkapan layar jendela Pahlawan pada kedua tab diperiksa: nama sepanjang "Pange
 tetap muat dua baris tanpa menabrak panah, keadaan panah sudah benar pada ketiga kartu, dan tab
 Tas tetap bekerja seperti semula. Pemeriksa otomatis lulus dengan 201 pemeriksaan, dan nomor
 susunan kerangka scene naik menjadi 13.
+
+## 23. Disamakan dengan proposal 9 Oktober, Hadiah Saat Ditinggal, seret jendela, dan tas
+
+Acuan: `535230132_Proposal_Skripsi.docx` (9 Oktober 2026).
+
+| No | Perubahan | Beda dari dokumen? |
+|---|---|---|
+| 1 | Tiga pahlawan baru: Kapitan Jonker (Petarung), Sultan Agung (Pelempar), Sultan Ageng (Pejuang), Tabel 3.5 | Sesuai |
+| 2 | Skill Tabel 3.7: Tombak Tajam, Peningkatan Hebat (Pertahanan x2 selama 5 detik), Serangan Bertubi-tubi (8 pukulan) | Sesuai |
+| 3 | Senjata Tabel 3.16/3.17: Kanjeng Kyai Pleret, Golok Ciomas, Parang Kelewang dan Perisai (+Pertahanan 10 sampai 50) | Gambar 3.35 masih menulis CDR untuk parang |
+| 4 | Nama perlengkapan: Batok, Goni, Sarung Tangan, Tarumpah | "Gauntlet" diganti Sarung Tangan atas pilihan pemilik |
+| 5 | Peluang Penggabungan 60% untuk setiap tingkat | Sesuai |
+| 6 | Teks cerita Portal mengikuti bagian Storyline | Kalimat Babak 3 disusun sendiri |
+| 7 | Sultan Ageng (jarak dekat) melangkah maju mendampingi pahlawan terdepan | Fitur baru |
+| 8 | Hadiah Saat Ditinggal tampil sebagai jendela, pertarungan tetap berjalan | Sesuai Gambar 3.7 dan 3.8 |
+| 9 | Batu Segel menumpuk 5 per petak, dihitung per isi, dan dipakai satu per satu | Sesuai |
+| 10 | Peti Harta tidak menumpuk; Buka Semua Peti membuka setiap peti | Dokumen menulis semua barang sama menumpuk |
+| 11 | Perlengkapan universal yang tampak sama kini menumpuk | Perbaikan bug |
+| 12 | Tombol pengurutan merapikan tumpukan dan memindahkan isi tas secara permanen | Sesuai |
+| 13 | Jendela tidak lagi melompat ke tepi layar saat diseret | Perbaikan bug |
+| 14 | Logo MBH menjadi ikon aplikasi dan tampil di layar Tentang | Aset baru |
+
+### Kelas pahlawan
+
+`HeroClass` kini `Tanker = 0`, `Thrower = 1`, `Warrior = 2`. Angkanya sama dengan susunan lama,
+jadi Tingkat dan perlengkapan di simpanan lama berpindah ke pahlawan yang statusnya sama:
+Kapten Patimura menjadi Kapitan Jonker, Larasati menjadi Sultan Agung, dan Pangeran Diponegoro
+menjadi Sultan Ageng. Senjata lama ikut berganti: Pedang menjadi Parang (Bonus Serangan menjadi
+Bonus Pertahanan), Panah menjadi Kanjeng Kyai Pleret, dan Tongkat Sihir menjadi Golok Ciomas.
+
+Gambar pahlawan ada di `Resources/Art/hero_Tanker.png`, `hero_Thrower.png`, dan `hero_Warrior.png`.
+Sultan Agung dan Sultan Ageng diambil dari Lampiran 1 proposal, latar abu-abunya dihapus.
+Kapitan Jonker memakai gambar yang dikirim pemilik. Gambar Larasati (`hero_Archer.png`) dihapus
+dan masih ada di riwayat git.
+
+### Pahlawan jarak dekat di barisan belakang
+
+Jarak antar-posisi formasi sekitar 1,7 unit, lebih besar daripada jangkauan 1 unit, jadi Sultan
+Ageng di Posisi 2 tidak akan pernah menjangkau musuh dari posisinya sendiri. Selama ada musuh dalam
+`Range + SupportGap + SupportTriggerExtra` dari pahlawan terdepan, ia berjalan ke
+`x pahlawan terdepan - SupportGap` (0,55 unit) dan jangkauannya ditambah sejauh jarak itu. Begitu
+musuh habis, ia kembali ke posisinya. Uji pada tahap 3-9 Sulit: Sultan Ageng berpindah dari
+x = -3,97 ke -2,84, menyerang, lalu kembali.
+
+### Hadiah Saat Ditinggal
+
+Penyebab lama hadiah ini tidak pernah muncul: `Awake` memanggil `ApplySettings`, yang menyimpan
+data dan menimpa `lastPlayedUtc` dengan jam saat itu sebelum hadiah dihitung. Kini hadiah dihitung
+tepat setelah `SaveSystem.Load`. Jendela `OfflineRewardScreen` muncul setelah tahap dimulai.
+Hadiah masuk saat AMBIL HADIAH ditekan, saat jendelanya tertutup dengan cara lain, atau saat
+permainan ditutup, jadi tidak pernah hilang. Setiap pahlawan mendapat Pengalaman penuh.
+
+### Seret jendela
+
+Penyebab: saat diseret melewati tengah layar, ruang menu berpindah dari atas ke bawah pita di
+tengah seretan. Jendela bergeser sejauh tinggi menu, tetapi titik acuan seretan tidak ikut
+digeser, sehingga pita melompat lalu terjepit di tepi layar. Kini pindah sisi ditunda sampai
+tombol mouse dilepas, dan saat itu pita tetap di tempatnya. Uji build dengan seretan otomatis:
+jendela mengikuti kursor dengan lompatan terbesar 10 piksel per langkah, lalu berpindah sisi
+tepat 600 piksel setelah dilepas.
+
+### Galat Play Mode yang ikut diperbaiki
+
+`UIManager` menyegarkan seluruh tulisan setiap kali lembar huruf disusun ulang. Penyegaran itu
+terjadi di tengah proses menggambar ulang antarmuka, sehingga Unity mencatat galat "already inside
+a graphic rebuild loop". Bila Error Pause menyala, Play Mode berhenti. Penyegarannya kini ditunda
+ke `LateUpdate`.
+
+### Ikon aplikasi
+
+Menu **Mini Bar Heroes > Pasang Ikon Aplikasi** memasang `Resources/Art/logo_mbh.png` sebagai
+ikon di Player Settings. Ikon itu sudah terpasang, jadi build berikutnya otomatis memakainya.
+
+### Hasil uji
+
+Pemeriksa otomatis lulus dengan 250 pemeriksaan. Kerangka scene ditulis ulang dengan nomor
+susunan 14. Dengan simpanan pemilik, Buka Semua Peti membuka 18 peti, dan tas berkurang dari
+85 menjadi 73 petak tanpa sisa tumpukan barang sama yang belum penuh.
+
+**Catatan untuk dokumen skripsi:**
+- Peti Harta tidak menumpuk.
+- Sultan Ageng maju mendampingi pahlawan terdepan.
+- Gambar 3.35 menulis parang memberi CDR, sedangkan Tabel 3.17 menulis Bonus Pertahanan; game mengikuti tabel.
+- Tampilan Inventory masih menulis 100 slot, padahal kapasitasnya 150.
+
+## 24. Peleburan menghitung isi tumpukan
+
+Keluhan: jumlah Batu Segel di Kubus > Peleburan tidak sama dengan isi Tas. Penyebabnya, layar
+Peleburan memperlakukan satu tumpukan sebagai satu barang:
+
+- Kotak kelangkaan, "Terpilih", dan JUAL SEMUA menghitung petak, bukan isi tumpukan.
+- Baris daftar tidak menulis jumlah tumpukan.
+- Tombol Jual pada satu baris menghapus seluruh tumpukan tetapi hanya membayar harga satu barang.
+
+Sekarang `CountTier` dan `CountAll` menjumlahkan isi tumpukan, baris menulis "x5", dan tombol Jual pada baris
+menjual satu barang per klik, sesuai pilihan pemilik. Penjualan massal sudah benar sejak awal (membayar seluruh
+isi tumpukan), jadi kini angka yang ditampilkan sama dengan Emas yang diterima.
+
+Uji dengan simpanan pemilik: kotak kelangkaan 14 / 37 / 20 / 54 / 2 (total 127 barang, sebelumnya tertulis 47).
+Menjual satu Batu Segel Senja membuat tumpukan 5 menjadi 4 dan menambah 1.500 Emas.
+
+Peluang Legenda tidak diubah, tetap mengikuti Tabel 3.15. Rinciannya: musuh biasa menjatuhkan Peti Harta
+Biasa 40%, dua pertiga isi peti berupa perlengkapan atau permata, dan 3% di antaranya Legenda. Hasilnya
+0,8% per musuh, atau sekitar 1 dari 125 musuh.
+
+## 25. Musuh datang berkelompok
+
+Permintaan pemilik: musuh muncul langsung beberapa sekaligus seperti gelombang pada Taskbar Heroes, bukan satu
+per satu. Data penggemar Task Bar Hero menunjukkan satu tahap terdiri dari 10-18 gelombang. Jumlah per
+gelombang 1-11 monster, makin banyak di act yang lebih tinggi. Jeda waktunya tidak tercantum di sumber mana
+pun, jadi aturannya dipilih pemilik:
+
+| Aturan | Nilai |
+|---|---|
+| Isi satu kelompok | Acak 2 atau 3 musuh (`GroupSizeMin`, `GroupSizeMax`); kelompok terakhir bisa lebih kecil bila sisa kuota sedikit |
+| Kelompok berikutnya | Muncul di luar layar kanan (`GroupSpawnOffset` 0,5 unit) begitu kelompok sebelumnya habis; tim berjalan menjemputnya |
+| Awal tahap | Kelompok pertama sudah menunggu di arena (`OpeningGroupFraction` 0,30) |
+| Jarak antar-anggota | 1 unit (`GroupSpacing`) dengan sedikit acak |
+| Musuh hidup serentak | Paling banyak 3, sama seperti dokumen |
+| Kuota dan urutan varian | Tidak berubah (Tabel 3.21 dan urutan M-1, M-2, R-1, R-2) |
+
+Hasil uji: kelompok baru langsung muncul saat kelompok sebelumnya habis. Sultan Agung mulai melempar sekitar 2,3
+detik kemudian dengan perlengkapan pemilik (Kecepatan Gerak 32), dan sekitar 4,9 detik dengan pahlawan
+Tingkat 1. Pemeriksa otomatis lulus 251 pemeriksaan.
+
+**Catatan untuk dokumen skripsi:** teks Desain Level masih menulis "musuh berikutnya muncul setiap 3 detik";
+sekarang musuh datang per kelompok 2-3 setelah kelompok sebelumnya habis.
+
+**Pembaruan 21 Oktober 2026:** atas permintaan pemilik, musuh kembali muncul satu per satu sesuai proposal
+(`OpeningEnemies` 1, satu musuh baru tiap `SpawnInterval` 3 detik, paling banyak 3 hidup serentak). Aturan
+kelompok di atas tidak dipakai lagi.
+
+## 26. Aset "War of Batavia" karya Kevin Tanudjaja
+
+Pemilik memberikan folder Google Drive berisi 119 gambar dari Kevin Tanudjaja (DKV): latar dan tanah tiga
+babak, frame diam, jalan, dan serang ketiga pahlawan, potret dan ikon skill, musuh babak 1 dan bos babak 1-2,
+ubin perlengkapan tingkat 1-5, lima Batu Magis, Peti Harta, koin, pengalaman, dan logo. Seluruhnya diperkecil
+dari resolusi aslinya (sampai 5000 px) lalu dipasang ke `Assets/Resources/Art`; frame satu karakter diperkecil
+dengan faktor yang sama sehingga tinggi gambar diamnya 256 px.
+
+### Keputusan pemilik
+
+| Hal | Keputusan |
+|---|---|
+| Babak | Ketiganya berlatar Batavia: Benteng Holandia, Teluk Banten, Pejongkoran (nama berkas latar) |
+| Nama bos | Sementara "Bos Babak 1", "Bos Babak 2", "Bos Babak 3" |
+| Langit latar | Dihapus di semua latar supaya arena tembus klik |
+| Musuh yang belum ada | Musuh biasa babak 2 dan 3 meminjam gambar babak 1; bos babak 3 meminjam bos babak 1 |
+| Varian musuh | Varian kedua tiap kelas diberi rona warna (keemasan untuk jarak dekat, hijau zaitun untuk jarak jauh) |
+| Warna kelangkaan | Mengikuti ubin aset: Umum abu, Langka hijau, Unik biru, Mistis ungu, Legenda jingga |
+| Permata | Menjadi "Batu Magis": Selong (Kecepatan Serang), Nilam (Kecepatan Gerak), Kalimaya (Kerusakan Kritis), Segoro (Kelit), Zamrud dan Delima tetap. Nilai enum tidak berubah, jadi simpanan lama tetap terbaca |
+| Ikon skill | Skill 1 = kemampuan pertama pada Tabel 3.7 |
+| Serangan dasar bos | Frame serang bos + kilatan pada pahlawan sasaran, tanpa proyektil |
+| Senjata Sultan Agung | Tombak yang dipotong dari Full Render, menggantikan anak panah |
+
+### Animasi
+
+- `Unit.SetFrames` memasang frame jalan dan serang. Frame jalan berganti 6 kali per detik; ayunan tubuh
+  dikecilkan dan tidak dimiringkan bila frame jalan tersedia. Musuh jarak jauh tidak punya frame jalan,
+  jadi tetap memakai gambar diam yang diayun.
+- Serangan memakai dua frame: frame pertama (ancang-ancang) tampil sesaat sebelum serangan dilepas, frame
+  kedua (pukulan) tepat saat kerusakan diberikan atau tombak dilempar. Lamanya mengikuti selang serang
+  (`WindupFor`, `StrikeFor`), jadi Serangan Beruntun dan Serangan Bertubi-tubi tetap terlihat cepat.
+- Sultan Ageng menampilkan efek tebasan (`fx_tebasan_Warrior`) pada setiap pukulan, Pantang Mundur memakai
+  frame ancang-ancang sepanjang terjangan, dan Tombak Tajam memakai frame lempar.
+- Bos: frame serang untuk serangan dasar, frame Ledakan pertama selama peringatan dan frame kedua saat
+  meledak. Bos babak 2 tidak punya frame Ledakan, jadi memakai frame serangnya.
+- Jangkauan pahlawan terhadap bos diukur dari tepi badan bos (`Unit.ReachAllowance`). Gambar bos asli jauh
+  lebih lebar dari placeholder, dan tanpa ini Kapitan Jonker berdiri di dalam gambar bos. Musuh biasa tetap
+  diukur dari titik tengahnya, jadi keseimbangan pertarungan biasa tidak berubah.
+
+### Ikon barang
+
+`UIKit.TileSprite` memilih ubin sesuai tingkat kelangkaan barang. Ubin sudah memuat latar dan bingkai warnanya
+sendiri, jadi digambar hampir memenuhi kotak (jarak 2 px). Batu Segel, Delima, dan slot kosong masih memakai
+gambar buatan kode karena asetnya belum ada.
+
+### Lain-lain
+
+- Rona arena bertema Dermaga VOC (`ArenaTintTop`, `ArenaTintBottom`) dihapus; latar Batavia tampil apa adanya.
+- Tab pahlawan dan kartu formasi memakai potret, Hadiah Saat Ditinggal memakai koin Stuiver dan bola
+  pengalaman, layar Tentang memakai logo utama "War of Batavia".
+- Teks pengantar Portal untuk ketiga babak ditulis ulang sementara, sampai bagian Storyline proposal diperbarui.
+
+### Hasil uji
+
+- Pemeriksa otomatis lulus 265 pemeriksaan, termasuk `CheckBatavia` (nama babak, Batu Magis, warna
+  kelangkaan, frame tiap karakter, gambar musuh/bos tiap babak, panjang tombak 1,65 unit, 60 ubin ikon).
+- Uji Play Mode dengan simpanan pemilik (dicadangkan lalu dikembalikan): seluruh frame terpakai, termasuk
+  frame Ledakan bos babak 1; tanpa galat.
+
+**Catatan untuk dokumen skripsi:** proposal masih menulis tiga era (Portugis, VOC, Jepang), nama bos lama, nama
+permata lama, dan anak panah untuk Sultan Agung. Pemilik akan memperbaruinya setelah permainan dan buku manual
+selesai.
+
+## 27. Panel Penguji untuk uji alfa (sementara)
+
+Panel tersembunyi untuk memperagakan permainan di depan dosen saat uji alfa. **Panel ini akan dihapus
+setelah uji alfa selesai, atas permintaan pemilik.**
+
+### Cara memakai
+
+1. Klik jendela permainan supaya aktif, lalu tekan **Ctrl+Shift+P**. Tekan lagi (atau Esc) untuk menutup.
+2. Nyalakan **MODE UJI**. Kemajuan asli disimpan, lalu permainan memakai salinannya pada berkas
+   `minibarheroes_uji.json`. Chip merah MODE UJI tampil di pita arena. Selama Mode Uji mati, seluruh tombol
+   alat tidak aktif.
+3. Matikan Mode Uji untuk kembali ke kemajuan asli. Kecepatan, kebal, dan jeda singkat ikut mati. Bila
+   permainan ditutup saat Mode Uji menyala, pembukaan berikutnya langsung memakai simpanan asli.
+
+| Tab | Isi |
+|---|---|
+| Sumber Daya | Emas +10.000/+100.000/+1.000.000; Tingkat pahlawan +1/+5/40; +5 Batu Segel per babak; +10 Peti Harta Biasa, +3 Peti Harta Bos; beri barang apa pun (tiga senjata, empat pelindung, enam Batu Magis) pada tingkat kelangkaan pilihan, 1 atau 6 buah |
+| Kemajuan | Tandai seluruh tahap tuntas sampai Mudah, Sedang, atau Sulit; lompat ke tahap mana pun, termasuk tahap bos tanpa Batu Segel (Batu Segel tidak terpakai) |
+| Pertarungan | Kecepatan x1/x2/x5; pahlawan kebal; jeda kemampuan 1 detik; menangkan tahap (sisa kuota dianggap kalah); kalahkan pahlawan (layar Gugur); paksa Ledakan bos |
+| Simulasi | Hadiah Saat Ditinggal seolah ditinggal 30 menit, 2 jam, atau 8 jam; salin ulang simpanan uji dari kemajuan asli; mulai simpanan uji dari awal (keduanya ditekan dua kali) |
+
+Catatan: dengan perlengkapan kuat, bos kalah dalam satu dua detik, sehingga Ledakan jarang sempat keluar. Untuk
+memperagakan Ledakan, mulai simpanan uji dari awal atau pakai pahlawan Tingkat rendah.
+
+### Letak kode dan cara menghapus
+
+Seluruh kode ada di `Assets/Scripts/MiniBarHeroes/Penguji/` (`Penguji.cs`, `PanelPenguji.cs`,
+`PengujiKendali.cs`). Di luar folder itu hanya ada empat titik sambung bertanda `[Penguji]`:
+
+| Berkas | Titik sambung |
+|---|---|
+| `Core/Enums.cs` | `ScreenId.Penguji = 12` |
+| `UI/UIScreen.cs` | `case ScreenId.Penguji:` pada `SlotOf` (slot kiri) |
+| `Core/GameApp.cs` | `Penguji.Pasang(this);` di akhir `BuildUI`, dibungkus `#if !MBH_RILIS` |
+| `Core/SaveSystem.cs` | `FileName` yang bisa diganti (bawaannya `MainFileName`) |
+
+Nilai tertutup yang diubah panel (misalnya jeda kemampuan pahlawan dan jeda Ledakan bos) diakses lewat
+refleksi, sehingga kelas permainan tidak mendapat fungsi tambahan. `CheckPenguji` pada pemeriksa otomatis
+memastikan seluruh nama itu masih ada selama panel terpasang.
+
+Langkah menghapus:
+
+1. Hapus folder `Penguji` beserta berkas `.meta`-nya.
+2. Hapus keempat titik sambung di atas (`SaveSystem.FileName` kembali menjadi konstanta).
+3. Naikkan `SceneTree.Version`, lalu jalankan Mini Bar Heroes > Bangun Ulang Kerangka (panel dan chip MODE UJI
+   ikut hilang dari scene).
+4. Jalankan pemeriksa otomatis: `CheckPenguji` harus melaporkan "Panel Penguji tidak terpasang".
+5. Hapus `minibarheroes_uji.json` di folder simpanan bila masih ada.
+
+### Hasil uji
+
+Uji Play Mode dengan simpanan pemilik (dicadangkan lalu dikembalikan): 42 pemeriksaan lulus, termasuk berkas
+simpanan asli tidak berubah selama Mode Uji, Batu Segel tidak terpakai pada tahap bos hasil lompatan, dan
+kemajuan asli kembali utuh saat Mode Uji dimatikan. Pemeriksa otomatis lulus 268 pemeriksaan. Pintasan
+Ctrl+Shift+P tidak bisa diuji tanpa jendela aktif, jadi perlu dicoba langsung sekali.
+
+
+## 28. Peluang drop diturunkan (2026-10-23)
+
+Permintaan pemilik: barang Mistis dan Batu Segel terlalu mudah didapat. Draf skripsi
+(`535230132_Skripsi_draf_4.2.docx`) ikut disamakan dengan stabilo kuning, termasuk satu butir baru pada 3.2.5;
+proposal asli (`535230132_Proposal_Skripsi.docx`) tetap memakai angka lama sebagai arsip.
+
+| Peluang | Lama | Baru |
+|---|---|---|
+| Peti Harta Biasa dari musuh biasa | 40% | 35% |
+| Peti Harta Bos dari bos | 100% | 100% |
+| Isi peti: perlengkapan / Batu Magis / Batu Segel | 33,3% / 33,3% / 33,3% | 45% / 45% / 10% |
+| Kelangkaan Peti Biasa (Umum sampai Legenda) | 45 / 33 / 12 / 7 / 3 % | 55 / 30 / 10 / 4 / 1 % |
+| Kelangkaan Peti Bos (Umum sampai Legenda) | 30 / 25 / 20 / 15 / 10 % | 35 / 30 / 20 / 10 / 5 % |
+
+Angkanya ada di `GameConfig` (`ChestDropChanceRegular`, `ChestRarityBiasa`, `ChestRarityBos`, dan
+`ChestContentWeights` yang baru); `LootSystem.OpenChest` kini mengundi jenis isi memakai bobot tersebut.
+Pemeriksa otomatis menambah pemeriksaan jumlah bobot isi peti. Simulasi 200.000 undian memberi peti jatuh
+34,9%, isi 44,9 / 45,0 / 10,0%, dan kelangkaan 55,1 / 29,9 / 10,1 / 4,0 / 1,0%. Buku manual halaman 8 dan 12
+ikut diperbarui.
+
+Build diperbarui di tempat, tidak membuat folder baru: `Game prototype/mini bar heroes 2026-10-21` (build
+biasa, dibuat dengan simbol `MBH_RILIS` sehingga Panel Penguji tidak dipasang) dan
+`Game prototype/mini bar heroes 2026-10-21 uji alfa` (dengan Panel Penguji). Build lama lainnya dipindah ke
+Recycle Bin atas permintaan pemilik.
+
+## 29. Simpanan build uji alfa terpisah (2026-10-23)
+
+Permintaan pemilik: build uji alfa tidak boleh mengubah kemajuan build biasa. Kedua build kini dibedakan
+dengan simbol kompilasi tambahan saat build:
+
+| Tempat | Simbol | Panel Penguji | Berkas simpanan | Pintasan Startup |
+|---|---|---|---|---|
+| Unity Editor (tombol Play) | tidak ada | ada | `minibarheroes_save.json` | `Mini Bar Heroes.url` |
+| `mini bar heroes 2026-10-21` | `MBH_RILIS` | tidak ada | `minibarheroes_save.json` | `Mini Bar Heroes.url` |
+| `mini bar heroes 2026-10-21 uji alfa` | `MBH_ALFA` | ada | `minibarheroes_alfa.json` | `Mini Bar Heroes Uji Alfa.url` |
+
+Saat build uji alfa pertama kali dibuka dan `minibarheroes_alfa.json` belum ada, `SaveSystem.Load` menyalin
+`minibarheroes_save.json` sekali saja (pilihan pemilik), lalu keduanya berjalan sendiri-sendiri. Mode Uji
+pada Panel Penguji tetap memakai `minibarheroes_uji.json`, disalin dari simpanan build yang sedang dipakai.
+Ketiga berkas berada di folder `AppData\LocalLow\Universitas Tarumanagara\Mini Bar Heroes`.
+
+Catatan Editor: setiap kali Unity dijalankan dalam batchmode (pemeriksa otomatis atau build), Unity menulis
+`Library/LastSceneManagerSetup.txt` berisi daftar scene kosong, sehingga Editor berikutnya terbuka dengan
+scene kosong. Kembalikan isinya ke `Assets/Scenes/MiniBarHeroes.unity`, atau buka scene itu dari jendela
+Project.

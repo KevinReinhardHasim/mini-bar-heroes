@@ -56,13 +56,19 @@ namespace MiniBarHeroes
         /// <summary>
         /// Apakah dua barang benar-benar sama sehingga boleh menumpuk.
         /// Perlengkapan yang sudah dipasangi permata tidak pernah sama, sebab
-        /// isinya berbeda meski jenis dan kelangkaannya sama.
+        /// isinya berbeda meski jenis dan kelangkaannya sama. Kelas pahlawan
+        /// hanya dibandingkan untuk senjata; Batok, Goni, Sarung Tangan, dan
+        /// Tarumpah sama persis untuk ketiga pahlawan.
         /// </summary>
         public bool SameAs(ItemInstance o)
         {
+            // Peti Harta selalu satuan, sebab dibuka satu per satu.
+            if (Kind == ItemKind.PetiHarta || (o != null && o.Kind == ItemKind.PetiHarta))
+                return false;
+
             return o != null
                 && kind == o.kind && rarity == o.rarity && slot == o.slot
-                && heroClass == o.heroClass && classBound == o.classBound
+                && classBound == o.classBound && (!classBound || heroClass == o.heroClass)
                 && gemType == o.gemType && seal == o.seal && chestType == o.chestType
                 && NoGems && o.NoGems;
         }
@@ -105,7 +111,9 @@ namespace MiniBarHeroes
                 kind = (int)ItemKind.Equipment,
                 rarity = (int)r,
                 slot = (int)slot,
-                heroClass = (int)k,
+                // Perlengkapan universal tidak menyimpan kelas pahlawan, supaya
+                // barang yang tampak sama juga tersimpan sama dan menumpuk.
+                heroClass = bound ? (int)k : 0,
                 classBound = bound,
                 sockets = new GemSocket[GameConfig.GemSlotsPerEquip]
             };
@@ -280,7 +288,7 @@ namespace MiniBarHeroes
                 sb.Append(GameDatabase.SealDescription(Seal)).Append("\n");
 
             if (Kind == ItemKind.PetiHarta)
-                sb.Append("Buka untuk memperoleh perlengkapan, permata, atau Batu Segel.\n");
+                sb.Append("Buka untuk memperoleh perlengkapan, Batu Magis, atau Batu Segel.\n");
             else
                 sb.Append("Harga jual: ").Append(UIKit.FormatNumber(SellValue())).Append(" Emas");
 

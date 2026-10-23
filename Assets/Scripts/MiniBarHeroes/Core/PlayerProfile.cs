@@ -97,7 +97,7 @@ namespace MiniBarHeroes
             PlayerProfile p = new PlayerProfile();
             for (int i = 0; i < GameConfig.HeroCount; i++)
                 p.heroes[i] = new HeroSave { heroClass = i, exp = 0f };
-            p.formation = new int[] { (int)HeroClass.Warrior, (int)HeroClass.Sorcerer, (int)HeroClass.Archer };
+            p.formation = new int[] { (int)HeroClass.Tanker, (int)HeroClass.Warrior, (int)HeroClass.Thrower };
             p.gold = 0;
             p.lastPlayedUtc = DateTime.UtcNow.ToString("o");
             return p;
@@ -249,13 +249,29 @@ namespace MiniBarHeroes
 
         /// <summary>
         /// Merapikan seluruh tas: barang yang sama persis digabungkan menjadi
-        /// tumpukan berisi paling banyak GameConfig.StackMax. Dipanggil sekali
-        /// saat simpanan dimuat, sebab simpanan lama menyimpan tiap barang pada
-        /// petaknya sendiri.
+        /// tumpukan berisi paling banyak GameConfig.StackMax. Dipanggil saat
+        /// simpanan dimuat, setelah seluruh Peti Harta dibuka sekaligus, dan
+        /// setiap kali tombol pengurutan tas ditekan.
         /// </summary>
         public int RestackAll()
         {
             int digabung = 0;
+
+            // Peti Harta yang terlanjur menumpuk dipecah kembali menjadi satuan
+            // selama tas masih muat.
+            for (int i = inventory.Count - 1; i >= 0; i--)
+            {
+                ItemInstance peti = inventory[i];
+                if (peti.Kind != ItemKind.PetiHarta) continue;
+
+                while (peti.count > 1 && !InventoryFull)
+                {
+                    peti.count--;
+                    ItemInstance satu = peti.CloneOne();
+                    satu.uid = nextUid++;
+                    inventory.Add(satu);
+                }
+            }
 
             for (int i = 0; i < inventory.Count; i++)
             {
@@ -323,26 +339,85 @@ namespace MiniBarHeroes
             return list;
         }
 
+        /// <summary>Jumlah Batu Segel sejenis di tas, dihitung dari isi setiap tumpukan.</summary>
         public int CountSeal(SealStone s)
         {
             int n = 0;
             for (int i = 0; i < inventory.Count; i++)
-                if (inventory[i].Kind == ItemKind.BatuSegel && inventory[i].Seal == s) n++;
+                if (inventory[i].Kind == ItemKind.BatuSegel && inventory[i].Seal == s)
+                    n += Mathf.Max(1, inventory[i].count);
             return n;
         }
 
-        /// <summary>Mengonsumsi satu Batu Segel untuk memasuki stage bos.</summary>
+        /// <summary>
+        /// Memakai tepat satu Batu Segel setelah stage bos dituntaskan. Batu
+        /// diambil dari tumpukan yang paling sedikit isinya, sehingga tumpukan
+        /// lain tetap penuh.
+        /// </summary>
         public bool ConsumeSeal(SealStone s)
         {
+            ItemInstance pilih = null;
             for (int i = 0; i < inventory.Count; i++)
             {
-                if (inventory[i].Kind == ItemKind.BatuSegel && inventory[i].Seal == s)
-                {
-                    inventory.RemoveAt(i);
-                    return true;
-                }
+                ItemInstance it = inventory[i];
+                if (it.Kind != ItemKind.BatuSegel || it.Seal != s) continue;
+                if (pilih == null || it.count < pilih.count) pilih = it;
             }
-            return false;
+            if (pilih == null) return false;
+
+            RemoveOne(pilih.uid);
+            return true;
+        }
+
+        /// <summary>Jumlah Peti Harta di tas, termasuk isi tumpukan dari simpanan lama.</summary>
+        public int CountChests()
+        {
+            int n = 0;
+            for (int i = 0; i < inventory.Count; i++)
+                if (inventory[i].Kind == ItemKind.PetiHarta) n += Mathf.Max(1, inventory[i].count);
+            return n;
+        }
+
+        // ============================================================
+        //  Pengurutan tas (Tabel 3.27)
+        // ============================================================
+
+        /// <summary>
+        /// Urutan dua barang menurut kunci pengurutan tas: 0 Kelangkaan,
+        /// 1 Jenis, 2 Terbaru. Bawaannya menurun (Legenda ke Umum, paling baru
+        /// lebih dulu); asc membalik arahnya.
+        /// </summary>
+        public static int CompareForSort(ItemInstance a, ItemInstance b, int mode, bool asc)
+        {
+            int r;
+            if (mode == 2) r = a.order.CompareTo(b.order);
+            else if (mode == 1)
+            {
+                r = a.kind.CompareTo(b.kind);
+                if (r == 0) r = a.slot.CompareTo(b.slot);
+                if (r == 0) r = a.rarity.CompareTo(b.rarity);
+            }
+            else
+            {
+                r = a.rarity.CompareTo(b.rarity);
+                if (r == 0) r = a.kind.CompareTo(b.kind);
+            }
+            if (r == 0) r = a.uid.CompareTo(b.uid);
+            return asc ? r : -r;
+        }
+
+        /// <summary>
+        /// Merapikan tas lalu memindahkan isinya secara permanen sesuai
+        /// pengurutan yang sedang aktif, sehingga tumpukan barang sama
+        /// tergabung dan susunannya tetap tersimpan.
+        /// </summary>
+        public void SortInventory()
+        {
+            RestackAll();
+
+            int mode = settings != null ? settings.invSort : 0;
+            bool asc = settings != null && settings.invSortAscending;
+            inventory.Sort(delegate (ItemInstance a, ItemInstance b) { return CompareForSort(a, b, mode, asc); });
         }
 
         // ============================================================

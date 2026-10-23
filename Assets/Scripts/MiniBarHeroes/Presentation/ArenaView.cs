@@ -10,11 +10,10 @@ namespace MiniBarHeroes
     /// Tersedia dua mode latar belakang:
     ///
     ///  1. Panorama utuh. Bila tersedia berkas Resources/Art/bg_1, bg_2, atau
-    ///     bg_3 (diutamakan versi bg_N_tanpa_langit), gambar tersebut dipakai
+    ///     bg_3 (diutamakan versi bg_N_langit_kosong), gambar tersebut dipakai
     ///     sebagai satu lapisan penuh setinggi arena dan diulang berderet tanpa
-    ///     dicerminkan. Versi tanpa langit sudah dibuat bisa disambung: ujung
-    ///     kanannya dibaurkan ke ujung kiri, dan langitnya dibuat tipis supaya
-    ///     aplikasi di belakang permainan tetap terlihat.
+    ///     dicerminkan. Pada versi langit kosong, langitnya sudah dihapus
+    ///     sehingga aplikasi di belakang permainan terlihat dan bisa diklik.
     ///
     ///  2. Lapisan prosedural. Bila berkas panorama belum ada, arena disusun
     ///     dari langit, dua lapis siluet, dan lantai yang dibangkitkan kode.
@@ -80,18 +79,6 @@ namespace MiniBarHeroes
             if (floor != null) BuildFloorBand(floor, halfWidth, bottomY);
         }
 
-        /// <summary>
-        /// Warna tema Dermaga VOC diterapkan pada gambar arenanya sendiri,
-        /// bukan sebagai lapisan yang menutupi seluruh pita. Dengan begitu
-        /// langit yang kosong tetap benar-benar kosong, tidak berubah menjadi
-        /// kotak warna melayang di atas aplikasi lain.
-        /// </summary>
-        static Color Tint(Color lapisan)
-        {
-            Color warna = new Color(lapisan.r, lapisan.g, lapisan.b, 1f);
-            return Color.Lerp(Color.white, warna, lapisan.a);
-        }
-
         /// <summary>Pita lantai bergulir dengan tepi atas tepat di garis pijak.</summary>
         void BuildFloorBand(Sprite floor, float halfWidth, float bottomY)
         {
@@ -120,7 +107,6 @@ namespace MiniBarHeroes
                 sr.sprite = floor;
                 sr.sortingOrder = -8;
                 sr.flipX = (i % 2 == 1);
-                sr.color = Tint(UITheme.ArenaTintBottom);
             }
 
             _layers.Add(new Layer
@@ -175,10 +161,10 @@ namespace MiniBarHeroes
                 tile.transform.localScale    = new Vector3(scale * 1.002f, scale, 1f);
 
                 // Semua salinan menghadap arah yang sama, tidak dicerminkan.
+                // Warna aset latar Batavia dipakai apa adanya, tanpa rona tema.
                 SpriteRenderer sr = SceneTree.Comp<SpriteRenderer>(tile);
                 sr.sprite = sprite;
                 sr.sortingOrder = -30;
-                sr.color = Tint(UITheme.ArenaTintTop);
             }
 
             _layers.Add(new Layer

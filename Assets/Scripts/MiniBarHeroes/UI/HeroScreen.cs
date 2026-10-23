@@ -53,15 +53,15 @@ namespace MiniBarHeroes
         Text   _actName;
         Button _actionMain, _actionSell;
 
-        static readonly string[] FilterNames = { "Semua", "Senjata", "Pelindung", "Permata", "Barang Kunci" };
+        static readonly string[] FilterNames = { "Semua", "Senjata", "Pelindung", "Batu Magis", "Barang Kunci" };
         static readonly UiIcon[] FilterIcons =
         { UiIcon.Semua, UiIcon.Senjata, UiIcon.Pelindung, UiIcon.Permata, UiIcon.Kunci };
         static readonly string[] FilterInfo =
         {
             "Menampilkan seluruh isi tas.",
             "Hanya senjata.",
-            "Hanya pelindung kepala, baju, sarung tangan, dan sepatu.",
-            "Hanya permata untuk disematkan.",
+            "Hanya Batok, Goni, Sarung Tangan, dan Tarumpah.",
+            "Hanya Batu Magis untuk disematkan.",
             "Hanya Batu Segel dan Peti Harta."
         };
 
@@ -70,12 +70,12 @@ namespace MiniBarHeroes
         { UiIcon.Tingkat, UiIcon.UrutJenis, UiIcon.UrutBaru };
         static readonly string[] SortInfo =
         {
-            "Mengurutkan menurut tingkat kelangkaan. Tekan lagi untuk membalik urutan.",
-            "Mengurutkan menurut jenis barang. Tekan lagi untuk membalik urutan.",
-            "Mengurutkan menurut barang yang paling baru didapat. Tekan lagi untuk membalik urutan."
+            "Merapikan tumpukan dan mengurutkan menurut tingkat kelangkaan. Tekan lagi untuk membalik urutan.",
+            "Merapikan tumpukan dan mengurutkan menurut jenis barang. Tekan lagi untuk membalik urutan.",
+            "Merapikan tumpukan dan mengurutkan menurut barang yang paling baru didapat. Tekan lagi untuk membalik urutan."
         };
 
-        static readonly string[] HeroTabNames = { "Kesatria", "Penyihir", "Pemanah" };
+        static readonly string[] HeroTabNames = { "Petarung", "Pejuang", "Pelempar" };
 
         static readonly string[] ViewNames = { "Tas", "Formasi" };
         static readonly UiIcon[] ViewIcons = { UiIcon.Inventaris, UiIcon.Formasi };
@@ -113,7 +113,7 @@ namespace MiniBarHeroes
                 HeroClass k = (HeroClass)TabToHero(i);
                 HeroDef def = GameDatabase.Hero(k);
 
-                Button b = UIKit.IconButton(Body, HeroTabNames[i], SpriteFactory.Hero(k),
+                Button b = UIKit.IconButton(Body, HeroTabNames[i], SpriteFactory.Portrait(k),
                                             def.Name, def.ClassName + ". " + def.Description,
                                             delegate { _heroIndex = TabToHero(idx); Refresh(); }, 4f);
                 UIKit.TopLeft(b, i * 38f, 0f, 34f, 34f);
@@ -196,9 +196,9 @@ namespace MiniBarHeroes
         {
             switch (tabIndex)
             {
-                case 0:  return (int)HeroClass.Warrior;
-                case 1:  return (int)HeroClass.Sorcerer;
-                default: return (int)HeroClass.Archer;
+                case 0:  return (int)HeroClass.Tanker;
+                case 1:  return (int)HeroClass.Warrior;
+                default: return (int)HeroClass.Thrower;
             }
         }
 
@@ -206,8 +206,8 @@ namespace MiniBarHeroes
         {
             switch ((HeroClass)heroIndex)
             {
-                case HeroClass.Warrior:  return 0;
-                case HeroClass.Sorcerer: return 1;
+                case HeroClass.Tanker:  return 0;
+                case HeroClass.Warrior: return 1;
                 default:                 return 2;
             }
         }
@@ -352,7 +352,7 @@ namespace MiniBarHeroes
                 _posLabel[pos].text = "POSISI " + (pos + 1);
                 _posSide[pos].text  = pos == 0 ? "paling depan"
                                     : pos == GameConfig.HeroCount - 1 ? "paling belakang" : "";
-                _posIcon[pos].sprite = SpriteFactory.Hero(hs.Klass);
+                _posIcon[pos].sprite = SpriteFactory.Portrait(hs.Klass);
                 _posName[pos].text   = def.Name;
                 _posClass[pos].text  = def.ClassName + " Tk " + hs.Level;
 
@@ -501,6 +501,8 @@ namespace MiniBarHeroes
 
                 _slotIcon[s].sprite = it != null ? UIKit.IconSprite(it) : SpriteFactory.EquipIcon(slot, k);
                 _slotIcon[s].color  = it != null ? Color.white : new Color(1f, 1f, 1f, 0.20f);
+                if (UIKit.TileSprite(it) != null) UIKit.SetIconInset(_slotIcon[s], 2f, 2f, 2f, 2f);
+                else                              UIKit.SetIconInset(_slotIcon[s], 5f, 5f, 5f, 9f);
 
                 if (it == null)
                     HoverInfo.Attach(_slotBox[s].gameObject, GameDatabase.EquipName(slot, k),
@@ -541,6 +543,12 @@ namespace MiniBarHeroes
                 Profile.settings.invSort = s;
                 Profile.settings.invSortAscending = false;
             }
+
+            // Pengurutan sekaligus merapikan tumpukan barang yang sama dan
+            // memindahkan isi tas secara permanen (bagian Inventory, Tabel 3.27).
+            Profile.SortInventory();
+            if (Profile.FindItem(_selectedUid) == null) _selectedUid = 0;
+
             App.SaveNow();
             Refresh();
         }
@@ -576,21 +584,7 @@ namespace MiniBarHeroes
 
             list.Sort(delegate (ItemInstance a, ItemInstance b)
             {
-                int r;
-                if (mode == 2) r = a.order.CompareTo(b.order);
-                else if (mode == 1)
-                {
-                    r = a.kind.CompareTo(b.kind);
-                    if (r == 0) r = a.slot.CompareTo(b.slot);
-                    if (r == 0) r = a.rarity.CompareTo(b.rarity);
-                }
-                else
-                {
-                    r = a.rarity.CompareTo(b.rarity);
-                    if (r == 0) r = a.kind.CompareTo(b.kind);
-                }
-                if (r == 0) r = a.uid.CompareTo(b.uid);
-                return asc ? r : -r;
+                return PlayerProfile.CompareForSort(a, b, mode, asc);
             });
             return list;
         }
@@ -600,9 +594,7 @@ namespace MiniBarHeroes
             ApplyIconTabState(_filterTabs, Profile.settings.invFilter);
             ApplyIconTabState(_sortTabs, Profile.settings.invSort);
 
-            int chests = 0;
-            for (int i = 0; i < Profile.inventory.Count; i++)
-                if (Profile.inventory[i].Kind == ItemKind.PetiHarta) chests++;
+            int chests = Profile.CountChests();
 
             Image chestGlyph = UIKit.Glyph(_openAllButton);
             if (chestGlyph != null)
@@ -663,6 +655,8 @@ namespace MiniBarHeroes
             _actFrame.type   = Image.Type.Sliced;
             _actIcon.sprite  = UIKit.IconSprite(it);
             _actIcon.color   = Color.white;
+            float inset = UIKit.IconInset(it, 3f);
+            UIKit.SetIconInset(_actIcon, inset, inset, inset, inset);
 
             int jumlah = Profile.CountOf(it.uid);
             _actName.text  = jumlah > 1 ? it.DisplayName() + "  x" + jumlah : it.DisplayName();
@@ -752,7 +746,7 @@ namespace MiniBarHeroes
         void OpenChest(ItemInstance chest)
         {
             ChestType type = chest.Chest;
-            Profile.RemoveItem(chest.uid);
+            Profile.RemoveOne(chest.uid);
             _selectedUid = 0;
 
             ItemInstance reward = LootSystem.OpenChest(type, Profile.currentDungeon);
@@ -771,24 +765,35 @@ namespace MiniBarHeroes
             Refresh();
         }
 
-        /// <summary>Membuka seluruh Peti Harta yang ada di tas sekaligus.</summary>
+        /// <summary>
+        /// Membuka seluruh Peti Harta yang ada di tas sekaligus. Setiap peti
+        /// dibuka satu per satu, termasuk isi tumpukan peti dari simpanan lama,
+        /// lalu tas dirapikan dan diurutkan sehingga hadiah yang sama langsung
+        /// tergabung dalam tumpukan berisi paling banyak lima.
+        /// </summary>
         void OpenAllChests()
         {
             int opened = 0, lost = 0;
 
             for (int i = Profile.inventory.Count - 1; i >= 0; i--)
             {
+                if (i >= Profile.inventory.Count) continue;
                 ItemInstance it = Profile.inventory[i];
                 if (it.Kind != ItemKind.PetiHarta) continue;
 
                 ChestType type = it.Chest;
+                int isi = Mathf.Max(1, it.count);
                 Profile.RemoveItem(it.uid);
 
-                ItemInstance reward = LootSystem.OpenChest(type, Profile.currentDungeon);
-                if (Profile.AddItem(reward)) opened++;
-                else { lost++; opened++; }
+                for (int n = 0; n < isi; n++)
+                {
+                    ItemInstance reward = LootSystem.OpenChest(type, Profile.currentDungeon);
+                    if (!Profile.AddItem(reward)) lost++;
+                    opened++;
+                }
             }
 
+            if (opened > 0) Profile.SortInventory();
             _selectedUid = 0;
 
             if (opened == 0)

@@ -48,6 +48,7 @@ namespace MiniBarHeroes
             switch (id)
             {
                 case ScreenId.Status:
+                case ScreenId.Penguji:      // [Penguji]
                     return -1;
                 case ScreenId.Portal:
                 case ScreenId.Cube:
@@ -92,7 +93,7 @@ namespace MiniBarHeroes
             "Pahlawan, perlengkapan, tas, dan formasi.",
             "Rincian status dan kemampuan tiap pahlawan.",
             "Peta babak, pemilihan tahap, dan tingkat kesulitan.",
-            "Penggabungan, peleburan, penyematan, dan pelepasan permata.",
+            "Penggabungan, peleburan, penyematan, dan pelepasan Batu Magis.",
             "Suara, perilaku jendela, dan data simpanan."
         };
 
@@ -106,10 +107,34 @@ namespace MiniBarHeroes
             get { return GameConfig.MenuWidthPx - 2f * BodySide; }
         }
 
+        /// <summary>
+        /// Tinggi rancangan jendela ini. Seluruh menu memakai tinggi penuh;
+        /// jendela kecil seperti Hadiah Saat Ditinggal boleh lebih pendek.
+        /// </summary>
+        protected virtual float WindowHeight
+        {
+            get { return GameConfig.MenuHeightPx; }
+        }
+
+        /// <summary>
+        /// Ruang kosong di bawah isi jendela. Bawaannya cukup untuk baris lambang
+        /// menu; jendela kecil tanpa baris itu boleh memperkecilnya.
+        /// </summary>
+        protected virtual float BottomMargin
+        {
+            get { return BodyBottom; }
+        }
+
+        /// <summary>Lebar pita judul di atas jendela.</summary>
+        protected virtual float BannerWidth
+        {
+            get { return Mathf.Min(GameConfig.MenuWidthPx * 0.62f, 260f); }
+        }
+
         /// <summary>Tinggi bidang rancangan isi jendela.</summary>
         protected float BodyHeight
         {
-            get { return GameConfig.MenuHeightPx - BodyTop - BodyBottom; }
+            get { return WindowHeight - BodyTop - BottomMargin; }
         }
 
         RectTransform _bodyArea;
@@ -124,8 +149,8 @@ namespace MiniBarHeroes
             get
             {
                 float available = App.UI.CanvasHeight - GameConfig.ArenaHeightPx - GameConfig.MenuTopGapPx;
-                return Mathf.Clamp(Mathf.Min(GameConfig.MenuHeightPx, available), 260f,
-                                   GameConfig.MenuHeightPx);
+                return Mathf.Clamp(Mathf.Min(WindowHeight, available), Mathf.Min(260f, WindowHeight),
+                                   WindowHeight);
             }
         }
 
@@ -143,7 +168,7 @@ namespace MiniBarHeroes
             UIKit.Stretch(panel, 0f, 0f, 0f, 0f);
 
             TitleText = UIKit.Banner(panel.transform, title.ToUpperInvariant(),
-                                     Mathf.Min(GameConfig.MenuWidthPx * 0.62f, 260f));
+                                     BannerWidth);
 
             Button close = UIKit.TextButton(panel.transform, "X", UITheme.FontHeader,
                                             delegate { CloseThis(); });
@@ -152,7 +177,7 @@ namespace MiniBarHeroes
             // Isi jendela ditempatkan pada wadah berukuran rancangan tetap, lalu
             // wadah itu diperkecil agar selalu muat pada ruang yang tersedia.
             _bodyArea = UIKit.NewRect(panel.transform, "BodyArea");
-            UIKit.Stretch(_bodyArea, BodySide, BodyBottom, BodySide, BodyTop);
+            UIKit.Stretch(_bodyArea, BodySide, BottomMargin, BodySide, BodyTop);
 
             Body = UIKit.NewRect(_bodyArea, "Body");
             Body.anchorMin = new Vector2(0.5f, 1f);

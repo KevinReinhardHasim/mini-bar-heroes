@@ -43,8 +43,16 @@ namespace MiniBarHeroes
         /// </summary>
         public Rect PanelRectPx;
 
-        /// <summary>Diisi GameApp: true bila kursor sedang di atas elemen antarmuka.</summary>
+        /// <summary>
+        /// Diisi GameApp: true bila kursor sedang di atas elemen yang bisa
+        /// ditekan atau digulir, misalnya tombol, kotak barang, dan daftar.
+        /// Bagian kosong jendela menu tidak termasuk, sebab boleh dipakai
+        /// menyeret jendela.
+        /// </summary>
         public bool PointerOverUI;
+
+        /// <summary>Diisi GameApp: true bila kursor berada di atas jendela menu yang terbuka.</summary>
+        public bool PointerOverPanel;
 
         /// <summary>
         /// Pin: true berarti jendela permainan selalu berada di atas jendela
@@ -677,8 +685,9 @@ namespace MiniBarHeroes
             if (PointerOverUI) return;                    // tombol antarmuka tetap berfungsi
             if (!PointerInsideGameArea()) return;
 
-            // Seret hanya dimulai dari pita arena, bukan dari panel menu.
-            if (!DalamPita(CursorInWindow())) return;
+            // Seret dimulai dari pita arena atau dari bagian kosong jendela
+            // menu, seperti Taskbar Heroes.
+            if (!DalamPita(CursorInWindow()) && !PointerOverPanel) return;
 
             IsDragging      = true;
             _dragGrabScreen = ScreenCursor();
@@ -701,6 +710,9 @@ namespace MiniBarHeroes
             return InputCompat.LeftHeld;
 #endif
         }
+
+        /// <summary>Posisi kursor di dalam jendela, titik asal kiri-bawah seperti Unity.</summary>
+        public Vector2 CursorPx { get { return CursorInWindow(); } }
 
         /// <summary>Posisi kursor pada koordinat layar Windows (origin kiri-atas).</summary>
         Vector2 ScreenCursor()

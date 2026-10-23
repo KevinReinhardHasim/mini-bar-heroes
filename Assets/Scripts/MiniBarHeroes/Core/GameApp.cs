@@ -24,6 +24,10 @@ namespace MiniBarHeroes
         AboutScreen    _about;
         PauseScreen    _pause;
         DeathScreen    _death;
+        OfflineRewardScreen _offlineScreen;
+
+        // Hadiah Saat Ditinggal yang belum diambil, dihitung sekali saat dibuka.
+        OfflineReward _offline;
 
         float _autoSaveTimer = 20f;
         int   _lastScreenW, _lastScreenH;
@@ -40,6 +44,12 @@ namespace MiniBarHeroes
             InputCompat.KeepMouseWhenUnfocused();
 
             Profile = SaveSystem.Load();
+
+            // Lama ditinggal dihitung tepat setelah simpanan dimuat, sebelum
+            // apa pun menyimpan ulang. Setiap penyimpanan menulis jam saat ini
+            // sebagai waktu terakhir bermain, sehingga bila dihitung belakangan
+            // hasilnya selalu nol dan Hadiah Saat Ditinggal tidak pernah muncul.
+            _offline = SaveSystem.ComputeOfflineReward(Profile);
 
             BuildSceneTree();
             BuildOverlay();
@@ -118,9 +128,11 @@ namespace MiniBarHeroes
 
         void Start()
         {
-            GrantOfflineReward();
             StartStage(Profile.currentDungeon, Profile.currentStage,
                        (Difficulty)Profile.selectedDifficulty);
+
+            // Pertarungan langsung berjalan; jendela hadiah tampil di atasnya.
+            if (_offline.HasReward) OpenScreen(ScreenId.Offline);
         }
 
         void BuildCamera()
@@ -180,6 +192,7 @@ namespace MiniBarHeroes
             Battle = SceneTree.Comp<BattleManager>(go);
             Battle.Setup(Cam, Profile);
 
+            Battle.OnProfileChanged += HandleProfileChanged;
             Battle.OnStageCleared += HandleStageCleared;
             Battle.OnDefeat       += HandleDefeat;
             Battle.OnInventoryFull += HandleInventoryFull;
@@ -202,6 +215,11 @@ namespace MiniBarHeroes
             _about    = New<AboutScreen>(ScreenId.About,    "Tentang", false);
             _pause    = New<PauseScreen>(ScreenId.Pause,    "Jeda", false);
             _death    = New<DeathScreen>(ScreenId.Death,    "Gugur", false);
+            _offlineScreen = New<OfflineRewardScreen>(ScreenId.Offline, "Hadiah Saat Ditinggal", false);
+
+#if !MBH_RILIS
+            Penguji.Pasang(this);   // [Penguji] Panel Penguji untuk uji alfa; build biasa memakai simbol MBH_RILIS
+#endif
         }
 
         T New<T>(ScreenId id, string title, bool showNav = true) where T : UIScreen, new()
@@ -414,6 +432,11 @@ namespace MiniBarHeroes
 #if !UNITY_EDITOR
             if (Overlay == null || UI == null) return;
 
+            // Selama jendela sedang diseret, susunannya dibiarkan. Menukar sisi
+            // di tengah seretan membuat titik acuan seretan tidak cocok lagi,
+            // dan jendelanya melompat menempel ke tepi layar.
+            if (Overlay.IsDragging) return;
+
             float butuh = (GameConfig.MenuHeightPx + GameConfig.MenuTopGapPx) * ActiveScale;
             float atas  = Overlay.StripTopOnScreen;
             float bawah = Overlay.ScreenHeightPx - (Overlay.StripTopOnScreen + Overlay.ArenaHeightPx);
@@ -442,10 +465,20 @@ namespace MiniBarHeroes
         // ============================================================
         //  Offline Reward (Persamaan 3.1)
         // ============================================================
-        void GrantOfflineReward()
+        /// <summary>Hadiah Saat Ditinggal yang sedang menunggu diambil.</summary>
+        public OfflineReward PendingOfflineReward { get { return _offline; } }
+
+        /// <summary>
+        /// Menambahkan Hadiah Saat Ditinggal ke simpanan: Emas, dan Pengalaman
+        /// penuh untuk setiap pahlawan. Dipanggil tombol AMBIL HADIAH, saat
+        /// jendelanya ditutup dengan cara lain, dan saat permainan ditutup,
+        /// sehingga hadiahnya tidak pernah hilang. Hanya berlaku sekali.
+        /// </summary>
+        public void ClaimOfflineReward()
         {
-            OfflineReward r = SaveSystem.ComputeOfflineReward(Profile);
-            if (!r.HasReward) return;
+            if (!_offline.HasReward) return;
+            OfflineReward r = _offline;
+            _offline = new OfflineReward();
 
             Profile.gold            += r.Gold;
             Profile.totalGoldEarned += r.Gold;
@@ -455,9 +488,15 @@ namespace MiniBarHeroes
                 if (hs != null) hs.exp = Mathf.Min(GameConfig.MaxCumulativeExp, hs.exp + r.Exp);
             }
 
-            UI.Toast("Hadiah Luring - pergi selama " + SaveSystem.FormatDuration(r.Seconds) +
-                     "   +" + UIKit.FormatNumber(r.Gold) + " Emas, +" +
-                     UIKit.FormatNumber(r.Exp) + " Pengalaman", UITheme.Gold);
+            // Tingkat pahlawan bisa naik, jadi status di arena ikut diperbarui.
+            if (Battle != null) Battle.RefreshHeroStats();
+            if (UI != null)
+            {
+                UI.RefreshHud();
+                UI.Toast("Hadiah Saat Ditinggal diambil   +" + UIKit.FormatNumber(r.Gold) +
+                         " Emas, +" + UIKit.FormatNumber(r.Exp) + " Pengalaman", UITheme.Gold);
+            }
+            AudioManager.PlayCoin();
             SaveNow();
         }
 
@@ -476,7 +515,7 @@ namespace MiniBarHeroes
             {
                 SealStone seal = (SealStone)Mathf.Clamp(dungeon - 1, 0, 2);
                 Toast("Tahap bos memerlukan " + GameDatabase.SealNames[(int)seal] +
-                      ". Peroleh dari Peti Harta Biasa.", UITheme.Bad);
+                      ". Peroleh dari Peti Harta.", UITheme.Bad);
                 return;
             }
 
@@ -582,7 +621,7 @@ namespace MiniBarHeroes
                 Toast(ready
                     ? "Tahap " + nextDungeon + "-10 siap. Pilih dari Portal untuk melawan bos."
                     : "Tahap bos " + nextDungeon + "-10 memerlukan " + GameDatabase.SealNames[(int)seal] +
-                      ". Kumpulkan dari Peti Harta Biasa terlebih dahulu.",
+                      ". Kumpulkan dari Peti Harta terlebih dahulu.",
                     UITheme.Gold);
                 StartStage(dungeon, stage, diff);
                 return;
@@ -654,6 +693,18 @@ namespace MiniBarHeroes
             if (UI != null) UI.Toast(message, color);
         }
 
+        /// <summary>
+        /// Dipanggil pertarungan setiap kali isi simpanan berubah, misalnya
+        /// ketika Peti Harta atau Emas jatuh. Jendela yang sedang terbuka ikut
+        /// disegarkan supaya barang baru langsung terlihat di tas.
+        /// </summary>
+        void HandleProfileChanged()
+        {
+            if (UI == null) return;
+            UI.RefreshHud();
+            UI.RefreshVisibleScreens();
+        }
+
         public void OnLoadoutChanged()
         {
             if (Battle != null) Battle.RefreshHeroStats();
@@ -705,7 +756,13 @@ namespace MiniBarHeroes
             {
                 Overlay.PanelOpen     = UI.AnyScreenVisible();
                 Overlay.PanelRectPx   = UI.VisibleScreenRectPx();
-                Overlay.PointerOverUI = UI.PointerOverUI();
+
+                // Posisi kursor dibaca dari jendela, bukan dari Unity, sebab
+                // Unity tidak menerima gerakan tetikus saat jendela sedang
+                // tembus klik.
+                Vector2 kursor = Overlay.CursorPx;
+                Overlay.PointerOverUI    = UI.PointerOverControl(kursor);
+                Overlay.PointerOverPanel = UI.PointerOverPanel(kursor);
             }
 
             if (_inventoryWarnTimer > 0f) _inventoryWarnTimer -= Time.unscaledDeltaTime;
@@ -720,7 +777,12 @@ namespace MiniBarHeroes
             }
         }
 
-        void OnApplicationQuit() { SaveNow(); }
+        void OnApplicationQuit()
+        {
+            // Hadiah yang belum sempat diambil tetap masuk sebelum disimpan.
+            ClaimOfflineReward();
+            SaveNow();
+        }
 
         void OnApplicationPause(bool paused) { if (paused) SaveNow(); }
     }

@@ -153,10 +153,10 @@ namespace MiniBarHeroes
         public static float EnemyWorldHeight { get { return EnemyPixelHeight / PixelsPerUnit; } }
         public static float BossWorldHeight  { get { return BossPixelHeight  / PixelsPerUnit; } }
 
-        // Jangkauan serang dalam unit (Tabel 3.3, 3.6, dan 3.8).
-        public const float RangeWarrior     = 1f;
-        public const float RangeArcher      = 9f;   // diperbesar agar pahlawan menyerang lebih dulu
-        public const float RangeSorcerer    = 9f;
+        // Jangkauan serang dalam unit (Tabel 3.5 dan 3.9).
+        public const float RangeTanker      = 1f;   // Kapitan Jonker, jarak dekat
+        public const float RangeThrower     = 9f;   // Sultan Agung, lemparan tombak
+        public const float RangeWarrior     = 1f;   // Sultan Ageng, jarak dekat
         public const float RangeEnemyMelee  = 1f;
         public const float RangeEnemyRanged = 6f;
         public const float RangeBoss        = RangeEnemyRanged;   // sama dengan musuh jarak jauh
@@ -294,18 +294,20 @@ namespace MiniBarHeroes
         public const int TotalStages      = DungeonCount * StagesPerDungeon;
         public const int BossStageIndex   = 10;
 
+        /// <summary>Ketiga babak berlatar Batavia, dinamai sesuai aset latarnya.</summary>
         public static readonly string[] DungeonNames =
         {
-            "Ekspedisi Portugis",
-            "Armada VOC Belanda",
-            "Ekspansi Kekaisaran Jepang"
+            "Benteng Holandia",
+            "Teluk Banten",
+            "Pejongkoran"
         };
 
+        /// <summary>Nama sementara bos, sampai pemilik permainan menetapkan nama tokohnya.</summary>
         public static readonly string[] BossNames =
         {
-            "Laksamana Armada Portugis",
-            "Gubernur Jenderal VOC",
-            "Shogun Ekspedisi"
+            "Bos Babak 1",
+            "Bos Babak 2",
+            "Bos Babak 3"
         };
 
         public static readonly int[] DifficultyDrop = { 100, 300, 500 };
@@ -341,12 +343,24 @@ namespace MiniBarHeroes
 
         // ============================================================
         //  Peti Harta (Tabel 3.12)
+        //
+        //  Diturunkan atas permintaan pemilik permainan (2026-10-23) karena
+        //  barang Mistis dan Batu Segel terlalu mudah didapat. Angka ini
+        //  sengaja berbeda dari proposal (40%, isi 33,3% sama rata, dan
+        //  kelangkaan 45/33/12/7/3 serta 30/25/20/15/10).
         // ============================================================
-        public const float ChestDropChanceRegular = 0.40f;
+        public const float ChestDropChanceRegular = 0.35f;
         public const float ChestDropChanceBoss    = 1.00f;
 
-        public static readonly float[] ChestRarityBiasa = { 0.45f, 0.33f, 0.12f, 0.07f, 0.03f };
-        public static readonly float[] ChestRarityBos   = { 0.30f, 0.25f, 0.20f, 0.15f, 0.10f };
+        public static readonly float[] ChestRarityBiasa = { 0.55f, 0.30f, 0.10f, 0.04f, 0.01f };
+        public static readonly float[] ChestRarityBos   = { 0.35f, 0.30f, 0.20f, 0.10f, 0.05f };
+
+        /// <summary>
+        /// Peluang jenis isi satu Peti Harta: perlengkapan, Batu Magis, dan
+        /// Batu Segel. Batu Segel tidak ikut undian kelangkaan, jadi bagiannya
+        /// dibuat kecil.
+        /// </summary>
+        public static readonly float[] ChestContentWeights = { 0.45f, 0.45f, 0.10f };
 
         // ============================================================
         //  Cube (Tabel 3.15 & 3.23)
@@ -356,16 +370,15 @@ namespace MiniBarHeroes
         /// <summary>
         /// Peluang keberhasilan Synthesis menurut tingkat rarity bahan.
         /// Enam item sejenis (semua equipment, atau semua gem) bertingkat sama
-        /// digabung menjadi satu item acak satu tingkat lebih tinggi. Semakin
-        /// tinggi tingkat bahannya, semakin kecil peluangnya (turun 10%).
-        /// Slot equipment boleh dicampur, tetapi equipment tidak dapat
-        /// digabung bersama gem.
+        /// digabung menjadi satu item acak satu tingkat lebih tinggi dengan
+        /// peluang 60% pada setiap tingkat (Tabel 3.26). Slot equipment boleh
+        /// dicampur, tetapi equipment tidak dapat digabung bersama gem.
         /// </summary>
         public static readonly float[] SynthesisChanceByTier =
         {
-            0.90f,   // Umum   -> Langka
-            0.80f,   // Langka -> Unik
-            0.70f,   // Unik   -> Mistis
+            0.60f,   // Umum   -> Langka
+            0.60f,   // Langka -> Unik
+            0.60f,   // Unik   -> Mistis
             0.60f,   // Mistis -> Legenda
             0.00f    // Legenda sudah maksimum
         };
@@ -411,6 +424,24 @@ namespace MiniBarHeroes
         /// <summary>Durasi minimum agar Offline Reward dihitung (satu menit).</summary>
         public const float OfflineMinSeconds = 60f;
 
+        // ============================================================
+        //  Pahlawan jarak dekat di barisan belakang
+        //
+        //  Jarak antar-posisi formasi lebih besar daripada jangkauan 1 unit,
+        //  jadi pahlawan jarak dekat yang tidak berada paling depan melangkah
+        //  maju mendampingi pahlawan terdepan selama ada musuh di dekatnya,
+        //  lalu kembali ke posisinya ketika musuh sudah habis.
+        // ============================================================
+
+        /// <summary>Jarak pendamping di belakang pahlawan terdepan, dalam unit.</summary>
+        public const float SupportGap = 0.55f;
+
+        /// <summary>
+        /// Pendamping mulai maju bila ada musuh sejauh ini dari pahlawan
+        /// terdepan, yaitu jangkauan pendamping ditambah jarak berdirinya.
+        /// </summary>
+        public const float SupportTriggerExtra = 0.6f;
+
         /// <summary>
         /// Pahlawan yang menghabisi musuh memperoleh Experience penuh,
         /// sedangkan pahlawan lain yang masih hidup memperoleh setengahnya.
@@ -430,6 +461,9 @@ namespace MiniBarHeroes
         // ============================================================
         //  Ritme pertarungan
         // ============================================================
+        //  Sesuai proposal (Desain Level): paling banyak tiga musuh hidup
+        //  di arena, dan musuh berikutnya muncul satu per satu setiap 3 detik
+        //  sampai kuota tahap terpenuhi.
         public const int   MaxAliveEnemies = 3;
         public const float SpawnInterval   = 3.0f;
 

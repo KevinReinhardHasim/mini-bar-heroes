@@ -5,7 +5,7 @@ namespace MiniBarHeroes
 {
     /// <summary>
     /// Pahlawan di dalam pertarungan. Perilakunya diatur Finite State Machine
-    /// dengan lima state sesuai Gambar 3.10: Idle (tidak ada musuh dalam
+    /// dengan lima state sesuai Gambar 3.13: Idle (tidak ada musuh dalam
     /// jangkauan, pahlawan tetap berjalan pelan sehingga arena bergulir),
     /// Target Acquired, Attack, Skill, dan Dead.
     ///
@@ -30,15 +30,27 @@ namespace MiniBarHeroes
         SkillDef _skill0, _skill1;
 
         float _boostTimer;
+        float _guardTimer;
+        bool  _windup;
         int   _comboLeft;
         float _chargeTimer;
         readonly List<Unit> _chargeHits = new List<Unit>();
+
+        // Jarak tambahan jangkauan selama pahlawan jarak dekat sedang
+        // mendampingi pahlawan terdepan; 0 bila ia berdiri di posisinya sendiri.
+        float _supportReach;
 
         public float Skill0Ratio { get { return _cd0Max <= 0f ? 1f : 1f - Mathf.Clamp01(_cd0 / _cd0Max); } }
         public float Skill1Ratio { get { return _cd1Max <= 0f ? 1f : 1f - Mathf.Clamp01(_cd1 / _cd1Max); } }
 
         /// <summary>True bila pahlawan ini sedang tidak punya sasaran dalam jangkauan.</summary>
         public bool Marching { get; private set; }
+
+        /// <summary>True untuk Kapitan Jonker dan Sultan Ageng yang menyerang dari jarak dekat.</summary>
+        public bool IsMelee { get { return Range <= GameConfig.RangeTanker + 0.01f; } }
+
+        /// <summary>Jangkauan serang saat ini, termasuk tambahan saat mendampingi.</summary>
+        float Reach { get { return Range + _supportReach; } }
 
         // ============================================================
         //  Inisialisasi
@@ -64,8 +76,13 @@ namespace MiniBarHeroes
             h.BuildVisual(battle, SpriteFactory.Hero(k), order, GameConfig.HeroWorldHeight,
                           0.9f, UITheme.BarHp, false);
 
-            // Senjata hanya digambar untuk sprite placeholder; bila aset final
-            // sudah memuat senjata, cukup kosongkan Resources/Art/weapon_*.
+            // Aset asli Kevin Tanudjaja punya frame jalan dan serang sendiri,
+            // dan senjatanya sudah tergambar di tangan pahlawan.
+            string key = SpriteFactory.HeroKey(k);
+            if (!SpriteFactory.UsesPlaceholderHero(k))
+                h.SetFrames(SpriteFactory.Frames(key, "walk"), SpriteFactory.Frames(key, "attack"));
+
+            // Senjata hanya digambar untuk sprite placeholder.
             if (SpriteFactory.UsesPlaceholderHero(k))
             {
                 GameObject w = new GameObject("Weapon");
@@ -95,6 +112,21 @@ namespace MiniBarHeroes
 
         public Transform BodyPivotTransform { get { return BodyPivot; } }
 
+        /// <summary>
+        /// Selama Peningkatan Hebat aktif, Pertahanan total Kapitan Jonker
+        /// berlipat dua untuk setiap serangan yang mengenainya.
+        /// </summary>
+        protected override StatBlock DefenseStats
+        {
+            get
+            {
+                if (_guardTimer <= 0f) return Stats;
+                StatBlock s = Stats;
+                s.Armor *= GameDatabase.TankerGuardMultiplier;
+                return s;
+            }
+        }
+
         // ============================================================
         //  Finite State Machine
         // ============================================================
@@ -113,11 +145,12 @@ namespace MiniBarHeroes
 
             if (_chargeTimer > 0f) { TickCharge(dt); return; }
 
-            // Pahlawan tetap berada pada posisi formasinya. Selama tidak ada
-            // musuh di dalam jangkauan, tim dianggap terus berjalan maju dan
-            // arena yang bergulir, persis seperti Taskbar Heroes. Pahlawan
-            // tidak pernah berjalan mundur.
-            ReturnToAnchor(dt);
+            // Pahlawan berdiri pada posisi formasinya. Selama tidak ada musuh
+            // di dalam jangkauan, tim dianggap terus berjalan maju dan arena
+            // yang bergulir, persis seperti Taskbar Heroes. Pahlawan jarak dekat
+            // di barisan belakang melangkah maju mendampingi pahlawan terdepan
+            // selama ada musuh di dekatnya.
+            bool moving = MoveToPost(dt);
 
             // Tahap bos: selama bos masih masuk arena, barisan hanya berjalan
             // mendatanginya dan belum menyerang.
@@ -130,24 +163,35 @@ namespace MiniBarHeroes
                 return;
             }
 
-            _target = Battle.NearestEnemy(transform.position, Range);
+            _target = Battle.NearestEnemy(transform.position, Reach);
 
             if (_target == null)
             {
                 State    = HeroState.Idle;
                 Marching = true;
                 Walking  = true;
+                _windup  = false;
                 return;
             }
 
             Marching = false;
             // Selama barisan masih maju, kaki pahlawan tetap bergerak walau ia
-            // sedang menembak.
-            Walking  = Battle.WorldScrollSpeed > 0.05f;
+            // sedang menyerang.
+            Walking  = moving || Battle.WorldScrollSpeed > 0.05f;
             State    = HeroState.Attack;
+
+            // Frame ancang-ancang tampil sesaat sebelum serangan dilepas, lalu
+            // frame pukulan tepat saat serangan mengenai atau tombak dilempar.
+            float windup = WindupFor(CurrentAttackInterval());
+            if (!_windup && _attackTimer > 0f && _attackTimer <= windup)
+            {
+                _windup = true;
+                PoseWindup(windup);
+            }
 
             if (_attackTimer <= 0f)
             {
+                _windup = false;
                 DoBasicAttack(_target);
                 _attackTimer = CurrentAttackInterval();
                 if (_comboLeft > 0) _comboLeft--;
@@ -174,30 +218,59 @@ namespace MiniBarHeroes
         }
 
         /// <summary>
-        /// Membawa pahlawan kembali ke titik formasinya: setelah kemampuan
-        /// Pantang Mundur membuat Kesatria menerjang ke depan, atau setelah
-        /// formasi diubah.
+        /// Membawa pahlawan ke titik berdirinya dan mengembalikan true selama
+        /// ia masih berjalan. Titik itu biasanya posisi formasinya sendiri,
+        /// misalnya setelah Pantang Mundur atau setelah formasi diubah.
+        ///
+        /// Pahlawan jarak dekat yang tidak berada paling depan tidak akan
+        /// pernah menjangkau musuh dari posisinya, sebab jarak antar-posisi
+        /// lebih besar daripada jangkauan 1 unit. Selama ada musuh di dekat
+        /// pahlawan terdepan, ia melangkah maju dan berdiri tepat di belakang
+        /// pahlawan terdepan, lalu ikut menyerang musuh yang dihadapi pahlawan
+        /// itu. Begitu musuh habis, ia kembali ke posisinya.
         /// </summary>
-        void ReturnToAnchor(float dt)
+        bool MoveToPost(float dt)
         {
-            Vector3 p = transform.position;
-            if (Mathf.Abs(p.x - _anchorX) < 0.01f) return;
+            float tujuan = _anchorX;
+            _supportReach = 0f;
 
-            p.x = Mathf.MoveTowards(p.x, _anchorX, Stats.WorldSpeed * 1.5f * dt);
+            HeroUnit depan = Battle.FrontHero();
+            if (IsMelee && depan != null && depan != this && !Battle.InBossIntro)
+            {
+                int urutan = Mathf.Max(1, FormationPos - depan.FormationPos);
+                float jarak = GameConfig.SupportGap * urutan;
+                float picu  = Range + jarak + GameConfig.SupportTriggerExtra;
+
+                if (Battle.NearestEnemy(depan.transform.position, picu) != null)
+                {
+                    tujuan = Mathf.Max(_anchorX, depan.transform.position.x - jarak);
+                    // Jangkauan ditambah sejauh ia berdiri di belakang pahlawan
+                    // terdepan, sehingga yang terjangkau sama dengan musuh di
+                    // hadapan pahlawan terdepan.
+                    _supportReach = Mathf.Max(0f, depan.transform.position.x - transform.position.x) + 0.15f;
+                }
+            }
+
+            Vector3 p = transform.position;
+            if (Mathf.Abs(p.x - tujuan) < 0.01f) return false;
+
+            p.x = Mathf.MoveTowards(p.x, tujuan, Stats.WorldSpeed * 1.5f * dt);
             transform.position = p;
+            return true;
         }
 
         void TickTimers(float dt)
         {
             if (_attackTimer > 0f) _attackTimer -= dt;
             if (_boostTimer  > 0f) _boostTimer  -= dt;
+            if (_guardTimer  > 0f) _guardTimer  -= dt;
 
-            // Warrior menahan skillnya sampai ada musuh di dalam jangkauan
-            // serangnya. Cooldown tetap habis, tetapi skill baru dilepas saat
-            // lawan benar-benar berhadapan dengannya, bukan ke arena kosong.
-            // Selama bos masih masuk arena, belum ada yang melepas kemampuan.
-            bool mayCast = !Battle.InBossIntro &&
-                           (Klass != HeroClass.Warrior || EnemyWithinRange());
+            // Pahlawan jarak dekat menahan skillnya sampai ada musuh di dalam
+            // jangkauan serangnya. Cooldown tetap habis, tetapi skill baru
+            // dilepas saat lawan benar-benar berhadapan dengannya, bukan ke
+            // arena kosong. Selama bos masih masuk arena, belum ada yang
+            // melepas kemampuan.
+            bool mayCast = !Battle.InBossIntro && (!IsMelee || EnemyWithinRange());
 
             if (_cd0Max > 0f)
             {
@@ -214,13 +287,13 @@ namespace MiniBarHeroes
         /// <summary>Apakah ada musuh hidup di dalam jangkauan serang pahlawan ini.</summary>
         bool EnemyWithinRange()
         {
-            return Battle != null && Battle.NearestEnemy(transform.position, Range) != null;
+            return Battle != null && Battle.NearestEnemy(transform.position, Reach) != null;
         }
 
         float CurrentAttackInterval()
         {
             float spd = Stats.AttackSpeed;
-            if (_boostTimer > 0f) spd *= GameDatabase.ArcherBoostMultiplier;
+            if (_boostTimer > 0f) spd *= GameDatabase.ThrowerBoostMultiplier;
             if (_comboLeft  > 0)  spd *= GameDatabase.ComboSpeedMultiplier;
             return GameConfig.AttackInterval(spd);
         }
@@ -239,24 +312,25 @@ namespace MiniBarHeroes
         {
             _swing = 1f;
             PlayAttackLunge();
+            PoseStrike(StrikeFor(CurrentAttackInterval()));
 
-            switch (Klass)
+            if (Klass == HeroClass.Thrower)
             {
-                case HeroClass.Warrior:
-                    target.ReceiveAttack(Stats.Attack, Stats, true, this);
-                    AudioManager.PlaySword();
-                    break;
-
-                case HeroClass.Archer:
-                    FireProjectile(SpriteFactory.Arrow(), target, Stats.Attack, 22f, 0, 1f);
-                    AudioManager.PlayArrow();
-                    break;
-
-                default:
-                    FireProjectile(SpriteFactory.MagicBolt(), target, Stats.Attack, 16f, 0, 1f);
-                    AudioManager.PlayMagic();
-                    break;
+                // Sultan Agung melempar tombak dari barisan belakang.
+                FireProjectile(SpriteFactory.Spear(), target, Stats.Attack, 22f, 0, 1f);
+                AudioManager.PlayArrow();
+                return;
             }
+
+            // Kapitan Jonker (parang) dan Sultan Ageng (golok) memukul langsung.
+            target.ReceiveAttack(Stats.Attack, Stats, true, this);
+            AudioManager.PlaySword();
+
+            // Tebasan golok Sultan Ageng digambar sebagai efek terpisah.
+            float h = GameConfig.HeroWorldHeight;
+            Battle.SpawnSlash(SpriteFactory.Slash(Klass),
+                              transform.position + new Vector3(h * 0.30f, h * 0.42f, 0f),
+                              h * 0.85f, 45);
         }
 
         void FireProjectile(Sprite sprite, Unit target, float rawAttack, float speed, int pierce, float scale)
@@ -269,7 +343,7 @@ namespace MiniBarHeroes
         }
 
         // ============================================================
-        //  Skill otomatis (Tabel 3.5)
+        //  Skill otomatis (Tabel 3.7)
         // ============================================================
         void CastSkill(SkillDef def)
         {
@@ -284,19 +358,21 @@ namespace MiniBarHeroes
 
             switch (def.Id)
             {
-                case "archer_boost":
-                    _boostTimer = GameDatabase.ArcherBoostDuration;
+                case "thrower_boost":
+                    _boostTimer = GameDatabase.ThrowerBoostDuration;
                     Battle.ShowFloatingText(transform.position, def.Name, UITheme.Good, true);
                     break;
 
-                case "archer_pierce":
-                    FireProjectile(SpriteFactory.Arrow(), target, Stats.Attack, 26f,
+                case "thrower_pierce":
+                    PoseStrike(0.3f);
+                    FireProjectile(SpriteFactory.Spear(), target, Stats.Attack, 26f,
                                    GameDatabase.PierceMaxTargets, 1.5f);
                     Battle.ShowFloatingText(transform.position, def.Name, UITheme.Good, true);
                     break;
 
                 case "warrior_charge":
                     _chargeTimer = 0.5f;
+                    PoseWindup(0.35f);
                     _chargeHits.Clear();
                     Battle.ShowFloatingText(transform.position, def.Name, UITheme.Gold, true);
                     AudioManager.PlaySword();
@@ -308,20 +384,15 @@ namespace MiniBarHeroes
                     Battle.ShowFloatingText(transform.position, def.Name, UITheme.Gold, true);
                     break;
 
-                case "sorc_fire":
-                    FireProjectile(SpriteFactory.Fireball(), target,
-                                   Stats.Attack * GameDatabase.FireballMultiplier, 14f, 0, 1.6f);
-                    Battle.ShowFloatingText(transform.position, def.Name,
-                                            new Color(1f, 0.62f, 0.25f), true);
-                    AudioManager.PlayMagic();
+                case "tanker_guard":
+                    _guardTimer = GameDatabase.TankerGuardDuration;
+                    Battle.ShowFloatingText(transform.position, def.Name, UITheme.Info, true);
                     break;
 
-                case "sorc_ice":
-                    FireProjectile(SpriteFactory.Iceball(), target,
-                                   Stats.Attack * GameDatabase.IceballMultiplier, 14f, 0, 1.6f);
-                    Battle.ShowFloatingText(transform.position, def.Name,
-                                            new Color(0.55f, 0.86f, 1f), true);
-                    AudioManager.PlayMagic();
+                case "tanker_barrage":
+                    _comboLeft   = GameDatabase.BarrageHitCount;
+                    _attackTimer = 0f;
+                    Battle.ShowFloatingText(transform.position, def.Name, UITheme.Gold, true);
                     break;
             }
         }

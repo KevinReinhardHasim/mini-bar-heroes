@@ -67,6 +67,36 @@ public static class MiniBarHeroesSceneBuilder
         Run(true);
     }
 
+    const string IconPath = "Assets/Resources/Art/logo_mbh.png";
+
+    /// <summary>
+    /// Memasang logo Mini Bar Heroes sebagai ikon aplikasi: ikon berkas .exe,
+    /// tombol permainan di taskbar, dan Alt+Tab. Ikonnya disimpan di Player
+    /// Settings, jadi cukup dijalankan sekali; build berikutnya ikut memakainya.
+    /// </summary>
+    [MenuItem("Mini Bar Heroes/Pasang Ikon Aplikasi", false, 20)]
+    public static void ApplyAppIcon()
+    {
+        Texture2D icon = AssetDatabase.LoadAssetAtPath<Texture2D>(IconPath);
+        if (icon == null)
+        {
+            Debug.LogWarning("[MBH] Ikon tidak ditemukan di " + IconPath + ".");
+            return;
+        }
+
+        PlayerSettings.SetIcons(UnityEditor.Build.NamedBuildTarget.Unknown, new Texture2D[] { icon },
+                                IconKind.Any);
+        AssetDatabase.SaveAssets();
+        Debug.Log("[MBH] Ikon aplikasi dipasang dari " + IconPath + ".");
+    }
+
+    /// <summary>Titik masuk batchmode: tulis ulang kerangka scene lalu pasang ikon aplikasi.</summary>
+    public static void BuildAndIcon()
+    {
+        Run(true);
+        ApplyAppIcon();
+    }
+
     static void Run(bool fromScratch)
     {
         if (EditorApplication.isPlayingOrWillChangePlaymode)

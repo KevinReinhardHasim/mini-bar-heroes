@@ -1,11 +1,15 @@
 namespace MiniBarHeroes
 {
-    /// <summary>Kelas pahlawan (Tabel 3.1 dokumen skripsi).</summary>
+    /// <summary>
+    /// Kelas pahlawan (Tabel 3.5 dokumen skripsi). Angkanya sengaja sama
+    /// dengan susunan lama, sehingga Tingkat dan perlengkapan di simpanan
+    /// lama berpindah ke pahlawan yang statusnya sama.
+    /// </summary>
     public enum HeroClass
     {
-        Warrior = 0,   // Kapten Patimura
-        Archer  = 1,   // Larasati
-        Sorcerer= 2    // Pangeran Diponegoro
+        Tanker  = 0,   // Kapitan Jonker   (dulu Kapten Patimura)
+        Thrower = 1,   // Sultan Agung     (dulu Larasati)
+        Warrior = 2    // Sultan Ageng     (dulu Pangeran Diponegoro)
     }
 
     /// <summary>Tingkat kelangkaan item (5 tingkat, Tabel 3.8 / 3.9).</summary>
@@ -21,22 +25,26 @@ namespace MiniBarHeroes
     /// <summary>Lima slot perlengkapan per pahlawan (bagian 3.1.2.3 A).</summary>
     public enum EquipSlot
     {
-        Senjata        = 0,  // Panah / Pedang / Tongkat Sihir (beda tiap kelas)
-        PelindungKepala= 1,  // Ikat Kepala / Helm / Topi
+        Senjata        = 0,  // Kanjeng Kyai Pleret / Golok Ciomas / Parang Kelewang (beda tiap kelas)
+        PelindungKepala= 1,  // Batok
         Baju           = 2,
         SarungTangan   = 3,
         Sepatu         = 4
     }
 
-    /// <summary>Enam jenis permata (Tabel 3.9).</summary>
+    /// <summary>
+    /// Enam jenis Batu Magis (Tabel 3.9). Namanya mengikuti aset tim visual;
+    /// nilai angkanya tetap sama dengan nama lama (Topaz, Safir, Ametis,
+    /// Oniks) sehingga data simpanan lama terbaca utuh.
+    /// </summary>
     public enum GemType
     {
-        Delima = 0,  // Merah  : +Bonus Attack
-        Topaz  = 1,  // Kuning : +Attack Speed
-        Zamrud = 2,  // Hijau  : -Cooldown
-        Safir  = 3,  // Biru   : +Movement Speed
-        Ametis = 4,  // Ungu   : +Critical Damage
-        Oniks  = 5   // Hitam  : +Dodge
+        Delima   = 0,  // Merah   : +Bonus Attack
+        Selong   = 1,  // Jingga  : +Attack Speed
+        Zamrud   = 2,  // Hijau   : -Cooldown
+        Nilam    = 3,  // Biru    : +Movement Speed
+        Kalimaya = 4,  // Ungu    : +Critical Damage
+        Segoro   = 5   // Cokelat : +Dodge
     }
 
     /// <summary>Jenis objek yang bisa disimpan di Inventory.</summary>
@@ -136,7 +144,9 @@ namespace MiniBarHeroes
         About     = 7,
         Pause     = 8,
         Death     = 9,
-        Status    = 10
+        Status    = 10,
+        Offline   = 11,  // Hadiah Saat Ditinggal (Gambar 3.7)
+        Penguji   = 12   // [Penguji] Panel Penguji untuk uji alfa
     }
 
     /// <summary>State FSM pahlawan (Gambar 3.4).</summary>

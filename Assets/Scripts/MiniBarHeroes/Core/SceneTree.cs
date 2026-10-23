@@ -47,7 +47,7 @@ namespace MiniBarHeroes
         /// disentuh; untuk menuliskannya ulang, pakai menu
         /// Mini Bar Heroes > Bangun Ulang Kerangka.
         /// </summary>
-        public const int Version = 13;
+        public const int Version = 17;
 
         static readonly Dictionary<string, int> _counter = new Dictionary<string, int>();
         static readonly HashSet<int> _fromScene = new HashSet<int>();

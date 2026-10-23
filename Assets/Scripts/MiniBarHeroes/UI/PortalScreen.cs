@@ -255,9 +255,14 @@ namespace MiniBarHeroes
         {
             switch (dungeon)
             {
-                case 1:  return "Babak 1 - Armada penjelajah Portugis mendarat di pesisir Nusantara.";
-                case 2:  return "Babak 2 - Armada bersenjata VOC datang untuk memonopoli rempah.";
-                default: return "Babak 3 - Ekspansi militer Kekaisaran Jepang mencapai kepulauan.";
+                // Teks pengantar sementara untuk ketiga babak Batavia, sampai
+                // bagian Storyline dokumen skripsi diperbarui.
+                case 1:  return "Babak 1 - Rakyat memanggil jiwa Sultan Agung, Sultan Ageng, dan " +
+                                "Kapitan Jonker untuk menembus Benteng Holandia.";
+                case 2:  return "Babak 2 - Pasukan VOC merapat di Teluk Banten. Kegagalan para " +
+                                "pahlawan di masa lalu kini menjadi bekal perlawanan.";
+                default: return "Babak 3 - Pertempuran terakhir pecah di Pejongkoran. Tuntaskan " +
+                                "perlawanan yang dulu runtuh demi tanah Batavia.";
             }
         }
     }

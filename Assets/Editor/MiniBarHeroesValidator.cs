@@ -48,15 +48,40 @@ public static class MiniBarHeroesValidator
         PlayerProfile p = PlayerProfile.CreateNew();
         int[] levels = { 1, 10, 20, 40 };
 
-        CheckHero(p, HeroClass.Warrior, levels,
+        CheckHero(p, HeroClass.Tanker, levels,
                   new float[] { 100, 145, 195, 295 },
                   new float[] { 20, 29, 39, 59 },
                   new float[] { 30, 44, 59, 89 });
 
-        CheckHero(p, HeroClass.Archer, levels,
+        CheckHero(p, HeroClass.Thrower, levels,
                   new float[] { 50, 73, 98, 148 },
                   new float[] { 20, 29, 39, 59 },
                   new float[] { 10, 15, 20, 30 });
+
+        CheckHero(p, HeroClass.Warrior, levels,
+                  new float[] { 50, 73, 98, 148 },
+                  new float[] { 20, 29, 39, 59 },
+                  new float[] { 10, 15, 20, 30 });
+
+        // Tabel 3.5: nama dan peran ketiga pahlawan, serta formasi bawaan.
+        Same("Nama Tanker",  GameDatabase.Hero(HeroClass.Tanker).Name,  "Kapitan Jonker");
+        Same("Nama Thrower", GameDatabase.Hero(HeroClass.Thrower).Name, "Sultan Agung");
+        Same("Nama Warrior", GameDatabase.Hero(HeroClass.Warrior).Name, "Sultan Ageng");
+        Near("Peluang kritis Sultan Ageng", GameDatabase.Hero(HeroClass.Warrior).CritChance, 10f);
+        Near("Kecepatan serang Sultan Agung", GameDatabase.Hero(HeroClass.Thrower).AtkSpeed, 10f);
+        Near("Posisi 1 = Tanker",  p.HeroAtPosition(0), (int)HeroClass.Tanker);
+        Near("Posisi 2 = Warrior", p.HeroAtPosition(1), (int)HeroClass.Warrior);
+        Near("Posisi 3 = Thrower", p.HeroAtPosition(2), (int)HeroClass.Thrower);
+
+        // Tabel 3.7: dua skill tiap pahlawan beserta cooldown-nya.
+        CheckSkill("Peningkatan Super",     HeroClass.Thrower, 10f);
+        CheckSkill("Tombak Tajam",          HeroClass.Thrower, 15f);
+        CheckSkill("Pantang Mundur",        HeroClass.Warrior, 20f);
+        CheckSkill("Serangan Beruntun",     HeroClass.Warrior, 25f);
+        CheckSkill("Peningkatan Hebat",     HeroClass.Tanker,  10f);
+        CheckSkill("Serangan Bertubi-tubi", HeroClass.Tanker,  15f);
+        Near("Pukulan Serangan Bertubi-tubi", GameDatabase.BarrageHitCount, 8);
+        Near("Pukulan Serangan Beruntun",     GameDatabase.ComboHitCount, 10);
 
         float[] exp = { 0, 26627, 118672, 500000 };
         for (int i = 0; i < levels.Length; i++)
@@ -67,6 +92,25 @@ public static class MiniBarHeroesValidator
         Near("EXP L9 ke L10",  GameConfig.RoundDisplay(GameConfig.ExpToNextLevel(9)),  5588f, 2f);
         Near("EXP L19 ke L20", GameConfig.RoundDisplay(GameConfig.ExpToNextLevel(19)), 12163f, 2f);
         Near("EXP L39 ke L40", GameConfig.RoundDisplay(GameConfig.ExpToNextLevel(39)), 25312f, 2f);
+    }
+
+    static void CheckSkill(string name, HeroClass owner, float cooldown)
+    {
+        for (int i = 0; i < GameDatabase.Skills.Length; i++)
+        {
+            SkillDef s = GameDatabase.Skills[i];
+            if (s.Name != name) continue;
+            if (s.Owner != owner) Fail("Skill " + name + " milik " + s.Owner + ", harusnya " + owner);
+            Near("Cooldown " + name, s.Cooldown, cooldown, 0.01f);
+            return;
+        }
+        Fail("Skill " + name + " tidak ditemukan.");
+    }
+
+    static void Same(string label, string actual, string expected)
+    {
+        if (actual == expected) Debug.Log("[MBH] OK  " + label + " = " + actual);
+        else Fail(label + " = " + actual + " (harusnya " + expected + ")");
     }
 
     static void CheckHero(PlayerProfile p, HeroClass k, int[] levels,
@@ -156,31 +200,46 @@ public static class MiniBarHeroesValidator
     {
         Near("Peluang isi peti biasa", Sum(GameConfig.ChestRarityBiasa), 1f, 0.001f);
         Near("Peluang isi peti bos",   Sum(GameConfig.ChestRarityBos),   1f, 0.001f);
+        Near("Peluang jenis isi peti", Sum(GameConfig.ChestContentWeights), 1f, 0.001f);
 
-        var baju = GameDatabase.EquipStats(EquipSlot.Baju, HeroClass.Warrior, Rarity.Legenda);
+        var baju = GameDatabase.EquipStats(EquipSlot.Baju, HeroClass.Tanker, Rarity.Legenda);
         Near("Baju Legenda HP",    baju[0].Value, 220f);
         Near("Baju Legenda Armor", baju[1].Value, 60f);
 
-        var panah = GameDatabase.EquipStats(EquipSlot.Senjata, HeroClass.Archer, Rarity.Unik);
-        Near("Panah Unik AtkSpd",  panah[0].Value, 7f);
-        Near("Panah Unik CritDmg", panah[1].Value, 35f);
+        var tombak = GameDatabase.EquipStats(EquipSlot.Senjata, HeroClass.Thrower, Rarity.Unik);
+        Near("Tombak Unik AtkSpd",  tombak[0].Value, 7f);
+        Near("Tombak Unik CritDmg", tombak[1].Value, 35f);
 
-        Near("Ametis Mistis", GameDatabase.GemValue(GemType.Ametis, Rarity.Mistis), 32f);
-        Near("Oniks Unik",    GameDatabase.GemValue(GemType.Oniks, Rarity.Unik), 3.5f);
+        var golok = GameDatabase.EquipStats(EquipSlot.Senjata, HeroClass.Warrior, Rarity.Legenda);
+        if (golok[0].Type != StatType.BonusAttack) Fail("Golok Ciomas harus memberi Bonus Serangan.");
+        Near("Golok Legenda Bonus ATK", golok[0].Value, 40f);
+
+        var parang = GameDatabase.EquipStats(EquipSlot.Senjata, HeroClass.Tanker, Rarity.Mistis);
+        if (parang[0].Type != StatType.Armor) Fail("Parang Kelewang harus memberi Bonus Pertahanan.");
+        Near("Parang Mistis Bonus Armor", parang[0].Value, 40f);
+        Near("Parang Mistis CritDmg",     parang[1].Value, 55f);
+
+        Same("Nama pelindung kepala", GameDatabase.EquipName(EquipSlot.PelindungKepala, HeroClass.Tanker), "Batok");
+        Same("Nama baju",             GameDatabase.EquipName(EquipSlot.Baju, HeroClass.Tanker), "Goni");
+        Same("Nama sarung tangan",    GameDatabase.EquipName(EquipSlot.SarungTangan, HeroClass.Tanker), "Sarung Tangan");
+        Same("Nama sepatu",           GameDatabase.EquipName(EquipSlot.Sepatu, HeroClass.Tanker), "Tarumpah");
+
+        Near("Kalimaya Mistis", GameDatabase.GemValue(GemType.Kalimaya, Rarity.Mistis), 32f);
+        Near("Segoro Unik",   GameDatabase.GemValue(GemType.Segoro, Rarity.Unik), 3.5f);
 
         Near("Harga jual Legenda", GameConfig.SellPrice[4], 2000);
         Near("Biaya Synthesis Umum", GameConfig.SynthesisCost[0], 5000);
         Near("Biaya Removal Legenda", GameConfig.RemovalCost[4], 5000);
-        // Peluang Synthesis turun 10% tiap kenaikan tingkat rarity bahan.
-        Near("Synthesis Umum",   LootSystem.SynthesisChance(Rarity.Umum)   * 100f, 90f, 0.01f);
-        Near("Synthesis Langka", LootSystem.SynthesisChance(Rarity.Langka) * 100f, 80f, 0.01f);
-        Near("Synthesis Unik",   LootSystem.SynthesisChance(Rarity.Unik)   * 100f, 70f, 0.01f);
+        // Tabel 3.26: peluang Synthesis 60% pada setiap tingkat.
+        Near("Synthesis Umum",   LootSystem.SynthesisChance(Rarity.Umum)   * 100f, 60f, 0.01f);
+        Near("Synthesis Langka", LootSystem.SynthesisChance(Rarity.Langka) * 100f, 60f, 0.01f);
+        Near("Synthesis Unik",   LootSystem.SynthesisChance(Rarity.Unik)   * 100f, 60f, 0.01f);
         Near("Synthesis Mistis", LootSystem.SynthesisChance(Rarity.Mistis) * 100f, 60f, 0.01f);
 
         // Setiap equipment memiliki 2 slot dekorasi pada tingkat rarity mana pun.
         for (int r = 0; r < 5; r++)
         {
-            ItemInstance it = ItemInstance.NewEquipment(EquipSlot.Baju, HeroClass.Warrior, (Rarity)r);
+            ItemInstance it = ItemInstance.NewEquipment(EquipSlot.Baju, HeroClass.Tanker, (Rarity)r);
             Near("Slot dekorasi " + GameDatabase.RarityNames[r], it.sockets.Length, 2);
         }
     }
@@ -209,9 +268,9 @@ public static class MiniBarHeroesValidator
     // ── Aturan hasil revisi ─────────────────────────────────────────
     static void CheckRevisions()
     {
-        Near("Jangkauan Archer",   GameConfig.RangeArcher, 9f);
-        Near("Jangkauan Sorcerer", GameConfig.RangeSorcerer, 9f);
-        Near("Jangkauan Warrior",  GameConfig.RangeWarrior, 1f);
+        Near("Jangkauan Thrower", GameConfig.RangeThrower, 9f);
+        Near("Jangkauan Warrior", GameConfig.RangeWarrior, 1f);
+        Near("Jangkauan Tanker",  GameConfig.RangeTanker, 1f);
         Near("Jangkauan bos = musuh jarak jauh",
              GameConfig.RangeBoss, GameConfig.RangeEnemyRanged);
 
@@ -232,7 +291,7 @@ public static class MiniBarHeroesValidator
         System.Collections.Generic.List<ItemInstance> mixSlots =
             new System.Collections.Generic.List<ItemInstance>();
         for (int i = 0; i < 6; i++)
-            mixSlots.Add(ItemInstance.NewEquipment((EquipSlot)(i % 5), HeroClass.Warrior, Rarity.Umum));
+            mixSlots.Add(ItemInstance.NewEquipment((EquipSlot)(i % 5), HeroClass.Tanker, Rarity.Umum));
         string reason;
         if (!LootSystem.CanSynthesize(mixSlots, out reason))
             Fail("Synthesis 6 equipment beda slot seharusnya boleh: " + reason);
@@ -286,8 +345,124 @@ public static class MiniBarHeroesValidator
         }
         Debug.Log("[MBH] OK  " + icons + " lambang tombol tersedia");
 
+        CheckBatavia();
+        CheckPenguji();
+
         // 3. Tidak boleh ada kata Bahasa Inggris pada teks yang tampil.
         CheckBahasa();
+    }
+
+    // ── Panel Penguji (alat uji alfa, dihapus setelah uji alfa) ─────
+    // Dicari lewat nama, sehingga pemeriksa tetap terkompilasi setelah folder
+    // Penguji dihapus.
+    static void CheckPenguji()
+    {
+        System.Type t = typeof(GameApp).Assembly.GetType("MiniBarHeroes.Penguji");
+        bool adaId = System.Enum.IsDefined(typeof(ScreenId), "Penguji");
+        if (t == null)
+        {
+            if (adaId) Fail("Folder Penguji sudah dihapus tetapi ScreenId.Penguji masih ada.");
+            else Debug.Log("[MBH] OK  Panel Penguji tidak terpasang");
+            return;
+        }
+
+        System.Collections.Generic.List<string> hilang =
+            (System.Collections.Generic.List<string>)t.GetMethod("PeriksaSambungan").Invoke(null, null);
+        if (hilang.Count > 0) Fail("Panel Penguji kehilangan sambungan: " + string.Join(", ", hilang.ToArray()));
+        else Debug.Log("[MBH] OK  Seluruh sambungan Panel Penguji ditemukan");
+
+        if (!adaId) Fail("ScreenId.Penguji tidak ada.");
+        else Near("Panel Penguji di slot kiri",
+                  UIScreen.SlotOf((ScreenId)System.Enum.Parse(typeof(ScreenId), "Penguji")), -1);
+
+        if (SaveSystem.FileName != SaveSystem.MainFileName)
+            Fail("Simpanan yang dipakai " + SaveSystem.FileName + ", harusnya simpanan utama.");
+        else Debug.Log("[MBH] OK  Permainan memakai simpanan utama " + SaveSystem.MainFileName);
+    }
+
+    // ── Aset "War of Batavia" karya Kevin Tanudjaja ─────────────────
+    static void CheckBatavia()
+    {
+        string[] babak = { "Benteng Holandia", "Teluk Banten", "Pejongkoran" };
+        for (int d = 0; d < 3; d++)
+        {
+            if (GameConfig.DungeonNames[d] != babak[d])
+                Fail("Nama babak " + (d + 1) + " " + GameConfig.DungeonNames[d] + ", harusnya " + babak[d]);
+            if (GameConfig.BossNames[d] != "Bos Babak " + (d + 1))
+                Fail("Nama bos babak " + (d + 1) + " " + GameConfig.BossNames[d]);
+        }
+        Debug.Log("[MBH] OK  Babak Batavia: " + string.Join(", ", GameConfig.DungeonNames));
+
+        string[] batu = { "Delima", "Selong", "Zamrud", "Nilam", "Kalimaya", "Segoro" };
+        for (int i = 0; i < batu.Length; i++)
+            if (GameDatabase.GemNames[i] != batu[i] || ((GemType)i).ToString() != batu[i])
+                Fail("Batu Magis ke-" + (i + 1) + " bernama " + GameDatabase.GemNames[i]);
+        Debug.Log("[MBH] OK  Batu Magis: " + string.Join(", ", GameDatabase.GemNames));
+
+        // Warna kelangkaan mengikuti latar ubin aset: Langka hijau, Unik biru,
+        // Legenda jingga.
+        Color langka = GameDatabase.RarityColors[(int)Rarity.Langka];
+        Color unik   = GameDatabase.RarityColors[(int)Rarity.Unik];
+        Color legend = GameDatabase.RarityColors[(int)Rarity.Legenda];
+        if (langka.g <= langka.b || langka.g <= langka.r) Fail("Warna Langka harus hijau.");
+        else if (unik.b <= unik.g || unik.b <= unik.r)    Fail("Warna Unik harus biru.");
+        else if (legend.r <= legend.g || legend.g <= legend.b) Fail("Warna Legenda harus jingga.");
+        else Debug.Log("[MBH] OK  Warna kelangkaan abu, hijau, biru, ungu, jingga");
+
+        // Frame animasi pahlawan: 2 frame jalan dan 2 frame serang.
+        foreach (HeroClass k in System.Enum.GetValues(typeof(HeroClass)))
+        {
+            string key = SpriteFactory.HeroKey(k);
+            int walk = SpriteFactory.Frames(key, "walk").Length;
+            int atk  = SpriteFactory.Frames(key, "attack").Length;
+            if (walk != 2 || atk != 2)
+                Fail(GameDatabase.Hero(k).Name + " punya " + walk + " frame jalan dan " + atk + " frame serang.");
+            else
+                Debug.Log("[MBH] OK  " + GameDatabase.Hero(k).Name + " 2 frame jalan, 2 frame serang");
+            if (SpriteFactory.Portrait(k) == SpriteFactory.Hero(k))
+                Fail("Potret " + GameDatabase.Hero(k).Name + " tidak ditemukan.");
+        }
+
+        // Musuh dan bos tiap babak; babak tanpa gambar meminjam gambar babak 1.
+        for (int d = 1; d <= GameConfig.DungeonCount; d++)
+        {
+            string melee  = SpriteFactory.EnemyArtKey(EnemyClass.Melee, d);
+            string ranged = SpriteFactory.EnemyArtKey(EnemyClass.Ranged, d);
+            string boss   = SpriteFactory.BossArtKey(d);
+            if (melee == null || ranged == null || boss == null)
+                Fail("Babak " + d + " belum punya gambar musuh atau bos.");
+            else
+                Debug.Log("[MBH] OK  Babak " + d + ": " + melee + ", " + ranged + ", " + boss);
+        }
+        Near("Frame jalan musuh jarak dekat", SpriteFactory.Frames("enemy_Melee_d1", "walk").Length, 2);
+        Near("Frame serang musuh jarak jauh", SpriteFactory.Frames("enemy_Ranged_d1", "attack").Length, 2);
+        Near("Frame Ledakan bos babak 1", SpriteFactory.Frames("boss_1", "ultimate").Length, 2);
+        if (SpriteFactory.BossArtKey(3) != "boss_1") Fail("Bos babak 3 harus meminjam gambar bos babak 1.");
+
+        // Tombak lemparan Sultan Agung.
+        Sprite spear = SpriteFactory.Spear();
+        if (spear == null || spear.name != "proj_spear") Fail("Tombak Sultan Agung belum memakai aset.");
+        else Near("Panjang tombak (unit)", spear.bounds.size.x, 1.65f, 0.05f);
+
+        // Ubin ikon tingkat 1 sampai 5 untuk tiap perlengkapan dan Batu Magis.
+        int ubin = 0;
+        foreach (Rarity r in System.Enum.GetValues(typeof(Rarity)))
+        {
+            foreach (HeroClass k in System.Enum.GetValues(typeof(HeroClass)))
+                if (SpriteFactory.EquipTile(EquipSlot.Senjata, k, r) != null) ubin++;
+            foreach (EquipSlot slot in new[] { EquipSlot.PelindungKepala, EquipSlot.Baju,
+                                               EquipSlot.SarungTangan, EquipSlot.Sepatu })
+                if (SpriteFactory.EquipTile(slot, HeroClass.Tanker, r) != null) ubin++;
+            foreach (GemType g in System.Enum.GetValues(typeof(GemType)))
+                if (SpriteFactory.GemTile(g, r) != null) ubin++;
+        }
+        // 7 jenis perlengkapan dan 5 Batu Magis (Delima belum punya gambar), x 5 tingkat.
+        Near("Ubin ikon bergambar", ubin, 60);
+
+        ItemInstance contoh = ItemInstance.NewGem(GemType.Nilam, Rarity.Mistis);
+        Sprite ikon = UIKit.IconSprite(contoh);
+        if (ikon == null || ikon.name != "gem_Nilam_4") Fail("Ikon Nilam Mistis harus gem_Nilam_4.");
+        else Debug.Log("[MBH] OK  Ikon tas mengikuti tingkat: " + ikon.name);
     }
 
     static readonly string[] KataInggris =
@@ -496,7 +671,7 @@ public static class MiniBarHeroesValidator
             Debug.Log("[MBH] OK  Gelombang pembuka " + GameConfig.OpeningEnemies + " musuh");
 
         // 7. Hanya senjata yang terikat kelas; sisanya universal.
-        ItemInstance weapon = ItemInstance.NewEquipment(EquipSlot.Senjata, HeroClass.Warrior, Rarity.Umum);
+        ItemInstance weapon = ItemInstance.NewEquipment(EquipSlot.Senjata, HeroClass.Tanker, Rarity.Umum);
         if (!weapon.classBound) Fail("Senjata seharusnya terikat kelas pahlawan.");
         else Debug.Log("[MBH] OK  Senjata terikat kelas pahlawan");
 
@@ -507,8 +682,8 @@ public static class MiniBarHeroesValidator
         };
         for (int i = 0; i < universal.Length; i++)
         {
-            ItemInstance armor = ItemInstance.NewEquipment(universal[i], HeroClass.Warrior, Rarity.Umum);
-            if (armor.classBound || !armor.UsableBy(HeroClass.Archer))
+            ItemInstance armor = ItemInstance.NewEquipment(universal[i], HeroClass.Tanker, Rarity.Umum);
+            if (armor.classBound || !armor.UsableBy(HeroClass.Thrower))
                 Fail("Slot " + universal[i] + " seharusnya dapat dipakai semua kelas.");
             else
                 Debug.Log("[MBH] OK  " + universal[i] + " dapat dipakai semua kelas");
@@ -651,15 +826,21 @@ public static class MiniBarHeroesValidator
         if (heroPx > 96f) Fail("Tinggi karakter melebihi batas 96 piksel.");
         else Debug.Log("[MBH] OK  Tinggi karakter " + heroPx + " px <= batas 96 px");
 
-        // Sprite Larasati hasil ekstraksi dokumen harus terbaca dari Resources.
-        Sprite larasati = Resources.Load<Sprite>("Art/hero_Archer");
-        if (larasati == null)
-            Fail("Sprite Art/hero_Archer tidak ditemukan di Resources.");
-        else if (larasati.pivot.y > 1f)
-            Fail("Pivot sprite hero_Archer harus di bawah-tengah, sekarang y=" + larasati.pivot.y);
-        else
-            Debug.Log("[MBH] OK  Sprite Larasati termuat (" + larasati.rect.width + "x" +
-                      larasati.rect.height + ", pivot y=" + larasati.pivot.y + ")");
+        // Gambar ketiga pahlawan harus terbaca dari Resources dengan pivot bawah-tengah.
+        foreach (HeroClass k in new[] { HeroClass.Tanker, HeroClass.Thrower, HeroClass.Warrior })
+        {
+            Sprite art = Resources.Load<Sprite>("Art/hero_" + k);
+            if (art == null)
+                Fail("Sprite Art/hero_" + k + " tidak ditemukan di Resources.");
+            else if (art.pivot.y > 1f)
+                Fail("Pivot sprite hero_" + k + " harus di bawah-tengah, sekarang y=" + art.pivot.y);
+            else
+                Debug.Log("[MBH] OK  Sprite " + GameDatabase.Hero(k).Name + " termuat (" + art.rect.width +
+                          "x" + art.rect.height + ", pivot y=" + art.pivot.y + ")");
+        }
+
+        if (Resources.Load<Texture2D>("Art/logo_mbh") == null) Fail("Logo Art/logo_mbh tidak ditemukan.");
+        else Debug.Log("[MBH] OK  Logo permainan termuat");
 
         // Aset arena per dungeon: panorama dan/atau pita lantai.
         for (int d = 1; d <= GameConfig.DungeonCount; d++)
@@ -713,9 +894,9 @@ public static class MiniBarHeroesValidator
                 kind = (int)ItemKind.Gem, rarity = (int)Rarity.Umum,
                 gemType = (int)GemType.Delima
             };
-            if (!p.AddItem(gem)) Fail("Permata ke-" + (i + 1) + " gagal masuk tas.");
+            if (!p.AddItem(gem)) Fail("Batu Magis ke-" + (i + 1) + " gagal masuk tas.");
         }
-        Near("Tujuh permata sama memakai dua petak", p.inventory.Count, 2);
+        Near("Tujuh Batu Magis sama memakai dua petak", p.inventory.Count, 2);
         Near("Petak pertama terisi penuh", p.inventory[0].count, GameConfig.StackMax);
         Near("Petak kedua berisi sisanya", p.inventory[1].count, 7 - GameConfig.StackMax);
 
@@ -738,7 +919,7 @@ public static class MiniBarHeroesValidator
         berpermata.sockets[0].filled = true;
 
         if (!polos.SameAs(polos.CloneOne())) Fail("Perlengkapan polos yang sama tidak dianggap sama.");
-        if (polos.SameAs(berpermata)) Fail("Perlengkapan berpermata ikut dianggap sama.");
+        if (polos.SameAs(berpermata)) Fail("Perlengkapan dengan Batu Magis ikut dianggap sama.");
 
         // Kelangkaan berbeda tidak menumpuk.
         ItemInstance langka = polos.CloneOne();
@@ -763,6 +944,55 @@ public static class MiniBarHeroesValidator
         Near("Barang yang dipindahkan ke tumpukan", pindah, 7 - lama.inventory.Count);
         Near("Petak pertama simpanan lama", lama.inventory[0].count, GameConfig.StackMax);
         Near("Petak kedua simpanan lama", lama.inventory[1].count, 7 - GameConfig.StackMax);
+
+        // Batok yang sama tetap menumpuk walau dibuat untuk kelas berbeda.
+        PlayerProfile batok = PlayerProfile.CreateNew();
+        batok.AddItem(ItemInstance.NewEquipment(EquipSlot.PelindungKepala, HeroClass.Tanker,  Rarity.Langka));
+        batok.AddItem(ItemInstance.NewEquipment(EquipSlot.PelindungKepala, HeroClass.Thrower, Rarity.Langka));
+        batok.AddItem(ItemInstance.NewEquipment(EquipSlot.PelindungKepala, HeroClass.Warrior, Rarity.Langka));
+        Near("Tiga Batok Langka satu petak", batok.inventory.Count, 1);
+
+        // Senjata kelas berbeda tidak menumpuk.
+        batok.AddItem(ItemInstance.NewEquipment(EquipSlot.Senjata, HeroClass.Tanker,  Rarity.Umum));
+        batok.AddItem(ItemInstance.NewEquipment(EquipSlot.Senjata, HeroClass.Thrower, Rarity.Umum));
+        Near("Dua senjata beda kelas dua petak", batok.inventory.Count, 3);
+
+        // Simpanan lama: Batok berkelas acak dirapikan saat dimuat.
+        ItemInstance tua = ItemInstance.NewEquipment(EquipSlot.Baju, HeroClass.Tanker, Rarity.Umum);
+        tua.heroClass = (int)HeroClass.Warrior;
+        ItemInstance tua2 = ItemInstance.NewEquipment(EquipSlot.Baju, HeroClass.Tanker, Rarity.Umum);
+        if (!tua.SameAs(tua2)) Fail("Goni sama dengan kelas tersimpan berbeda tidak dianggap sama.");
+        else Debug.Log("[MBH] OK  Perlengkapan universal menumpuk tanpa melihat kelas");
+
+        // Batu Segel: 12 batu menjadi tiga petak (5, 5, 2), dihitung per isi,
+        // dan memakai satu batu hanya mengurangi satu.
+        PlayerProfile segel = PlayerProfile.CreateNew();
+        for (int i = 0; i < 12; i++) segel.AddItem(ItemInstance.NewSeal(SealStone.Fajar));
+        Near("12 Batu Segel memakai tiga petak", segel.inventory.Count, 3);
+        Near("Jumlah Batu Segel dihitung per isi", segel.CountSeal(SealStone.Fajar), 12);
+        segel.ConsumeSeal(SealStone.Fajar);
+        Near("Memakai satu Batu Segel", segel.CountSeal(SealStone.Fajar), 11);
+        Near("Tumpukan penuh tetap utuh", segel.inventory.Count, 3);
+
+        // Peti Harta tidak menumpuk.
+        PlayerProfile peti = PlayerProfile.CreateNew();
+        for (int i = 0; i < 3; i++) peti.AddItem(ItemInstance.NewChest(ChestType.Biasa));
+        Near("Tiga Peti Harta tiga petak", peti.inventory.Count, 3);
+        Near("Jumlah Peti Harta", peti.CountChests(), 3);
+
+        // Pengurutan menggabungkan tumpukan yang belum penuh.
+        PlayerProfile urut = PlayerProfile.CreateNew();
+        for (int i = 0; i < 3; i++)
+        {
+            ItemInstance g = ItemInstance.NewGem(GemType.Selong, Rarity.Unik);
+            g.uid = 200 + i; g.count = 2; g.order = g.uid;
+            urut.inventory.Add(g);
+        }
+        urut.inventory.Add(ItemInstance.NewGem(GemType.Delima, Rarity.Legenda));
+        urut.inventory[3].uid = 300; urut.inventory[3].order = 300;
+        urut.SortInventory();
+        Near("Urutkan: 6 Selong jadi dua petak + 1 Delima", urut.inventory.Count, 3);
+        Near("Urutkan: Legenda paling depan", urut.inventory[0].rarity, (int)Rarity.Legenda);
     }
 
     // ── Pembantu ────────────────────────────────────────────────────

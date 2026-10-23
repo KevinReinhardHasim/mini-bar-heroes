@@ -177,7 +177,8 @@ namespace MiniBarHeroes
                 HeroClass fk     = (HeroClass)_profile.heroes[frontHero].heroClass;
                 float frontRange = GameDatabase.Hero(fk).Range;
 
-                _formationShift = (BossRestX - frontRange) - BaseAnchor(0);
+                _formationShift = (BossRestX - frontRange - BossUnit.ReachAllowanceFor(Dungeon))
+                                - BaseAnchor(0);
             }
 
             for (int pos = 0; pos < GameConfig.HeroCount; pos++)
@@ -361,7 +362,7 @@ namespace MiniBarHeroes
             // gulir berhenti pas dan bos tidak kebablasan menempel ke pahlawan.
             if (InBossIntro && front != null)
             {
-                float dist    = Boss.transform.position.x - front.transform.position.x;
+                float dist    = Boss.transform.position.x - front.transform.position.x - Boss.ReachAllowance;
                 float brake   = WorldScrollSpeed * WorldScrollSpeed / (2f * 5f);
                 bool  arrived = dist <= front.Range + brake;
 
@@ -542,9 +543,25 @@ namespace MiniBarHeroes
             {
                 Unit e = _enemies[i];
                 if (e == null || e.IsDead) continue;
-                float d = Mathf.Abs(e.transform.position.x - from.x);
+                float d = Mathf.Abs(e.transform.position.x - from.x) - e.ReachAllowance;
                 if (d > maxRange) continue;
                 if (d < bestD) { bestD = d; best = e; }
+            }
+            return best;
+        }
+
+        /// <summary>
+        /// Pahlawan hidup dengan nomor posisi formasi terkecil, yaitu pahlawan
+        /// yang berdiri paling depan menghadap musuh.
+        /// </summary>
+        public HeroUnit FrontHero()
+        {
+            HeroUnit best = null;
+            for (int i = 0; i < _heroes.Count; i++)
+            {
+                HeroUnit h = _heroes[i];
+                if (h == null || h.IsDead) continue;
+                if (best == null || h.FormationPos < best.FormationPos) best = h;
             }
             return best;
         }
@@ -630,6 +647,49 @@ namespace MiniBarHeroes
             f.StartScale = radius * 1.4f / unit;
             f.EndScale   = radius * 2.4f / unit;
             f.Duration   = 0.5f;
+        }
+
+        /// <summary>
+        /// Gambar efek sesaat selebar width unit, misalnya tebasan golok
+        /// Sultan Ageng, yang sedikit membesar lalu memudar.
+        /// </summary>
+        public void SpawnSlash(Sprite sprite, Vector3 pos, float width, int sortingOrder)
+        {
+            if (sprite == null) return;
+
+            GameObject go = new GameObject("Tebasan");
+            go.transform.SetParent(EffectRoot, false);
+            go.transform.position = pos;
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = sortingOrder;
+
+            float unit = width / Mathf.Max(0.01f, sprite.bounds.size.x);
+            FadeAway f = go.AddComponent<FadeAway>();
+            f.Renderer   = sr;
+            f.StartScale = unit * 0.9f;
+            f.EndScale   = unit * 1.1f;
+            f.Duration   = 0.24f;
+        }
+
+        /// <summary>Kilatan terang singkat di tubuh pahlawan yang terkena serangan bos.</summary>
+        public void SpawnHitFlash(Vector3 pos)
+        {
+            GameObject go = new GameObject("Kilatan");
+            go.transform.SetParent(EffectRoot, false);
+            go.transform.position = pos;
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = SpriteFactory.Circle(12, new Color(1f, 0.96f, 0.80f), "kilatan");
+            sr.color  = new Color(1f, 1f, 1f, 0.9f);
+            sr.sortingOrder = 55;
+
+            FadeAway f = go.AddComponent<FadeAway>();
+            f.Renderer   = sr;
+            f.StartScale = 0.6f;
+            f.EndScale   = 2.0f;
+            f.Duration   = 0.22f;
         }
 
         public void SpawnDeathPuff(Vector3 pos)

@@ -218,7 +218,7 @@ namespace MiniBarHeroes
                 {
                     EnemyClass cls = i == 2 ? EnemyClass.Ranged : EnemyClass.Melee;
                     AddSprite(root.transform, "Musuh " + (i + 1),
-                              SpriteFactory.Enemy(cls, dungeon),
+                              SpriteFactory.Enemy(cls, i % 2, dungeon),
                               battle.HalfWidth * (0.25f + 0.20f * i),
                               GameConfig.EnemyWorldHeight, 20, true);
                 }

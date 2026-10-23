@@ -13,7 +13,7 @@ namespace MiniBarHeroes
     /// Perhitungan kerusakan sesuai bagian 3.1.2.2 A dokumen skripsi:
     ///   - Serangan kritikal = 2 x Attack total + persentase Critical Damage.
     ///   - Damage_diterima  = Attack x 100 / (100 + Armor), minimum 1.
-    ///   - Dodge (dari sepatu dan permata Oniks) membatalkan serangan.
+    ///   - Dodge (dari sepatu dan Batu Magis Segoro) membatalkan serangan.
     /// </summary>
     public static class DamageMath
     {

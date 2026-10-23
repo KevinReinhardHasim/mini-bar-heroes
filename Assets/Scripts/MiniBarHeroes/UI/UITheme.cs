@@ -36,14 +36,6 @@ namespace MiniBarHeroes
 
         public static readonly Color BannerFill  = Hex("7E2222");
 
-        /// <summary>
-        /// Lapisan warna tipis di atas pita arena agar senada dengan tema
-        /// Dermaga VOC: cokelat kayu di bagian atas dan biru laut di bawah.
-        /// Gambar panorama aslinya tidak diubah.
-        /// </summary>
-        public static readonly Color ArenaTintTop    = Hex("3A3018", 0.22f);
-        public static readonly Color ArenaTintBottom = Hex("0C2838", 0.30f);
-
         // ── Tombol ───────────────────────────────────────────────────
         public static readonly Color ButtonFill        = Hex("2F2419");
         public static readonly Color ButtonBorder      = Hex("7A5E33");

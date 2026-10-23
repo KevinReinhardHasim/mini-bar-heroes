@@ -145,7 +145,64 @@ namespace MiniBarHeroes
 
         public void SetScale(float scale)
         {
-            if (Scaler != null) Scaler.scaleFactor = Mathf.Clamp(scale, 0.5f, 2f);
+            if (Scaler == null) return;
+
+            float baru = Mathf.Clamp(scale, 0.5f, 2f);
+            if (Mathf.Approximately(baru, Scaler.scaleFactor)) return;
+
+            Scaler.scaleFactor = baru;
+
+            // Ukuran huruf ikut berubah, jadi Unity menyusun ulang lembar
+            // hurufnya. Tanpa disegarkan, sebagian tulisan masih memakai lembar
+            // lama dan terlihat buram atau kacau sampai permainan dibuka ulang.
+            SegarkanTulisan();
+        }
+
+        /// <summary>
+        /// Menyuruh seluruh tulisan menggambar ulang dirinya. Dipakai setelah
+        /// skala berubah dan setelah Unity menyusun ulang lembar huruf.
+        /// </summary>
+        public void SegarkanTulisan()
+        {
+            if (Canvas == null) return;
+
+            Text[] semua = Canvas.GetComponentsInChildren<Text>(true);
+            for (int i = 0; i < semua.Length; i++)
+            {
+                if (semua[i] == null) continue;
+                semua[i].FontTextureChanged();
+                semua[i].SetAllDirty();
+            }
+            Canvas.ForceUpdateCanvases();
+        }
+
+        void OnEnable()
+        {
+            Font.textureRebuilt += LembarHurufBerubah;
+        }
+
+        void OnDisable()
+        {
+            Font.textureRebuilt -= LembarHurufBerubah;
+        }
+
+        // Lembar huruf disusun ulang Unity di tengah proses menggambar ulang
+        // antarmuka. Menyegarkan tulisan saat itu juga ditolak Unity dengan
+        // galat "already inside a graphic rebuild loop", dan galat itu membuat
+        // Play Mode berhenti bila Error Pause menyala. Jadi penyegarannya
+        // ditunda ke LateUpdate.
+        bool _segarkanNanti;
+
+        void LembarHurufBerubah(Font f)
+        {
+            if (f == UIFonts.Runtime) _segarkanNanti = true;
+        }
+
+        void LateUpdate()
+        {
+            if (!_segarkanNanti) return;
+            _segarkanNanti = false;
+            SegarkanTulisan();
         }
 
         public void Register(UIScreen screen) { _screens[screen.Id] = screen; }
@@ -239,6 +296,13 @@ namespace MiniBarHeroes
             PlaceToast();
         }
 
+        /// <summary>Menyegarkan isi seluruh jendela menu yang sedang terbuka.</summary>
+        public void RefreshVisibleScreens()
+        {
+            foreach (KeyValuePair<ScreenId, UIScreen> kv in _screens)
+                if (kv.Value.Visible) kv.Value.Refresh();
+        }
+
         public bool AnyScreenVisible()
         {
             foreach (KeyValuePair<ScreenId, UIScreen> kv in _screens)
@@ -283,6 +347,48 @@ namespace MiniBarHeroes
         {
             UIScreen s = Screen(id);
             return s != null && s.Visible;
+        }
+
+        /// <summary>
+        /// True bila kursor berada di atas bagian yang bisa ditekan atau
+        /// digulir: tombol, kotak barang, penggeser, dan daftar. Bagian kosong
+        /// jendela menu sengaja tidak termasuk, supaya jendela permainan dapat
+        /// diseret dari situ.
+        /// </summary>
+        public bool PointerOverControl(Vector2 posPx)
+        {
+            EventSystem es = EventSystem.current;
+            if (es == null) return false;
+
+            PointerEventData data = new PointerEventData(es);
+            data.position = posPx;
+
+            List<RaycastResult> hasil = new List<RaycastResult>();
+            es.RaycastAll(data, hasil);
+
+            for (int i = 0; i < hasil.Count; i++)
+            {
+                GameObject go = hasil[i].gameObject;
+                if (go == null) continue;
+                if (go.GetComponentInParent<Selectable>() != null) return true;
+                if (go.GetComponentInParent<ScrollRect>() != null) return true;
+            }
+            return false;
+        }
+
+        /// <summary>True bila kursor berada di dalam salah satu jendela menu yang terbuka.</summary>
+        public bool PointerOverPanel(Vector2 posPx)
+        {
+            foreach (KeyValuePair<ScreenId, UIScreen> kv in _screens)
+            {
+                UIScreen s = kv.Value;
+                if (!s.Visible || s.RootRect == null) continue;
+
+                s.RootRect.GetWorldCorners(_corners);
+                if (posPx.x >= _corners[0].x && posPx.x <= _corners[2].x &&
+                    posPx.y >= _corners[0].y && posPx.y <= _corners[2].y) return true;
+            }
+            return false;
         }
 
         public bool PointerOverUI()

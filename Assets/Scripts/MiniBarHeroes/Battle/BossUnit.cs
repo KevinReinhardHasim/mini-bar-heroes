@@ -5,14 +5,15 @@ using UnityEngine;
 namespace MiniBarHeroes
 {
     /// <summary>
-    /// Bos stage ke-10. Satu tipe mekanik dengan tiga wujud era
-    /// (Laksamana Armada Portugis / Gubernur Jenderal VOC / Shogun Ekspedisi).
+    /// Bos stage ke-10. Satu tipe mekanik dengan tiga wujud, satu untuk tiap
+    /// babak Batavia (Bos Babak 1, 2, dan 3).
     ///
     /// Bos menyerang dari jarak jauh dan tidak pernah berpindah tempat. FSM-nya
     /// memiliki lima state: Entrance, Assess, Basic Attack, Ledakan, dan Dead.
     /// State Assess mengevaluasi ulang prioritas aksi setiap 0,5 detik dengan
     /// urutan Ledakan lalu serangan dasar. Serangan dasarnya satu kali tiap
-    /// 2,5 detik.
+    /// 2,5 detik: bos memainkan frame serangnya dan pahlawan sasarannya
+    /// berkilat, tanpa proyektil.
     /// </summary>
     public class BossUnit : Unit
     {
@@ -28,6 +29,16 @@ namespace MiniBarHeroes
         float _cdLedakan;
         float _ledakanDamage;
         bool  _casting;
+        Sprite[] _ultimate = new Sprite[0];
+
+        /// <summary>Jangkauan pahlawan terhadap bos diukur dari tepi badannya.</summary>
+        public override float ReachAllowance { get { return BodyHalfSize.x; } }
+
+        /// <summary>Tepi badan bos suatu babak, dihitung sebelum bosnya muncul.</summary>
+        public static float ReachAllowanceFor(int dungeon)
+        {
+            return BodyHalfWidthFor(SpriteFactory.Boss(dungeon), GameConfig.BossWorldHeight);
+        }
 
         /// <summary>Menyala setelah bos selesai masuk dan menggertak.</summary>
         public bool IntroDone { get; private set; }
@@ -56,6 +67,18 @@ namespace MiniBarHeroes
             // agar tidak menabrak pita HUD di bagian atas arena.
             b.BuildVisual(battle, SpriteFactory.Boss(dungeon), 25,
                           GameConfig.BossWorldHeight, 1.6f, UITheme.BarBoss, true, false);
+
+            // Bos babak yang belum punya gambar meminjam gambar bos babak 1.
+            // Bos yang tidak punya frame Ledakan memakai frame serangnya.
+            string art = SpriteFactory.BossArtKey(dungeon);
+            if (art != null)
+            {
+                Sprite[] attack = SpriteFactory.Frames(art, "attack");
+                b.SetFrames(new Sprite[0], attack);
+                b._ultimate = SpriteFactory.Frames(art, "ultimate");
+                if (b._ultimate.Length == 0) b._ultimate = attack;
+            }
+
             b.State = BossState.Entrance;
             return b;
         }
@@ -130,24 +153,33 @@ namespace MiniBarHeroes
             State = BossState.BasicAttack;
             if (_attackTimer <= 0f)
             {
-                BasicAttack(target);
+                StartCoroutine(BasicAttack(target));
                 _attackTimer = GameConfig.AttackInterval(Stats.AttackSpeed);
             }
         }
 
-        void BasicAttack(Unit target)
+        /// <summary>
+        /// Serangan dasar: ancang-ancang sesaat, lalu frame pukulan dan
+        /// kerusakan langsung pada pahlawan sasaran yang ikut berkilat.
+        /// </summary>
+        IEnumerator BasicAttack(Unit target)
         {
+            float interval = GameConfig.AttackInterval(Stats.AttackSpeed);
+            float windup   = WindupFor(interval);
+
+            PoseWindup(windup);
+            yield return new WaitForSeconds(windup);
+            if (IsDead || Battle == null || !Battle.IsRunning) yield break;
+
+            // Sasaran yang gugur selama ancang-ancang diganti pahlawan terdekat.
+            if (target == null || target.IsDead) target = Battle.NearestHero(transform.position);
+            if (target == null) yield break;
+
             PlayAttackLunge();
-
-            Vector2 from = (Vector2)transform.position +
-                           new Vector2(-0.5f, GameConfig.BossWorldHeight * 0.6f);
-            Vector2 to   = target.BodyCenter;
-
-            Projectile.Spawn(Battle,
-                             SpriteFactory.Circle(9, new Color(0.95f, 0.35f, 0.30f), "bossshot"),
-                             from, to - from, 13f, Stats.Attack, Stats,
-                             true, 0, 1f, 41, this);
-            AudioManager.PlayEnemyShot();
+            PoseStrike(StrikeFor(interval));
+            target.ReceiveAttack(Stats.Attack, Stats, true, this);
+            Battle.SpawnHitFlash(target.BodyCenter);
+            AudioManager.PlayEnemyHit();
         }
 
         /// <summary>
@@ -168,6 +200,9 @@ namespace MiniBarHeroes
             GameObject warn = Battle.SpawnLedakanWarning(
                 center + new Vector3(0f, GameConfig.HeroWorldHeight * 0.5f, 0f),
                 GameConfig.BossLedakanRadius);
+
+            // Frame Ledakan pertama selama peringatan, frame kedua saat meledak.
+            if (_ultimate.Length > 0) HoldPose(_ultimate[0], 1.0f);
 
             Battle.ShowFloatingText(transform.position + new Vector3(0f, 0.4f, 0f),
                                     "LEDAKAN", new Color(1f, 0.55f, 0.3f), true);
@@ -191,6 +226,7 @@ namespace MiniBarHeroes
                 Battle.SpawnBlast(center + new Vector3(0f, GameConfig.HeroWorldHeight * 0.5f, 0f),
                                   GameConfig.BossLedakanRadius);
                 AudioManager.PlayExplosion();
+                if (_ultimate.Length > 0) HoldPose(_ultimate[_ultimate.Length - 1], 0.45f);
             }
 
             State = BossState.Assess;

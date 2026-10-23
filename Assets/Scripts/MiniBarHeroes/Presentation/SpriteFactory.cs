@@ -33,6 +33,45 @@ namespace MiniBarHeroes
             return s;
         }
 
+        /// <summary>
+        /// Sprite dari Resources/Art bila ada, atau null. Hasilnya ikut
+        /// disimpan, termasuk ketiadaannya, supaya pencarian tidak diulang.
+        /// </summary>
+        static readonly Dictionary<string, Sprite> Optional = new Dictionary<string, Sprite>();
+
+        static Sprite Find(string key)
+        {
+            Sprite s;
+            if (Optional.TryGetValue(key, out s)) return s;
+            s = Resources.Load<Sprite>(ResourceRoot + key);
+            Optional[key] = s;
+            return s;
+        }
+
+        static readonly Dictionary<string, Sprite[]> FrameCache = new Dictionary<string, Sprite[]>();
+
+        /// <summary>
+        /// Frame animasi berurutan &lt;key&gt;_&lt;anim&gt;_0, _1, dan seterusnya.
+        /// Mengembalikan larik kosong bila animasi itu tidak ada pada aset.
+        /// </summary>
+        public static Sprite[] Frames(string key, string anim)
+        {
+            string id = key + "_" + anim;
+            Sprite[] f;
+            if (FrameCache.TryGetValue(id, out f)) return f;
+
+            List<Sprite> list = new List<Sprite>();
+            for (int i = 0; i < 16; i++)
+            {
+                Sprite s = Find(id + "_" + i);
+                if (s == null) break;
+                list.Add(s);
+            }
+            f = list.ToArray();
+            FrameCache[id] = f;
+            return f;
+        }
+
         static Texture2D NewTex(int w, int h)
         {
             Texture2D t = new Texture2D(w, h, TextureFormat.RGBA32, false);
@@ -221,6 +260,19 @@ namespace MiniBarHeroes
             return Resources.Load<Sprite>(ResourceRoot + "hero_" + k) == null;
         }
 
+        /// <summary>Kunci gambar pahlawan, sekaligus awalan nama frame animasinya.</summary>
+        public static string HeroKey(HeroClass k) { return "hero_" + k; }
+
+        /// <summary>Potret wajah pahlawan untuk tab menu; cadangannya gambar badan.</summary>
+        public static Sprite Portrait(HeroClass k)
+        {
+            Sprite s = Find("potret_" + k);
+            return s != null ? s : Hero(k);
+        }
+
+        /// <summary>Efek tebasan senjata pahlawan, atau null bila tidak ada.</summary>
+        public static Sprite Slash(HeroClass k) { return Find("fx_tebasan_" + k); }
+
         public static Sprite Hero(HeroClass k)
         {
             return Get("hero_" + k, delegate
@@ -288,6 +340,27 @@ namespace MiniBarHeroes
                                 : new Color(0.58f, 0.48f, 0.22f);      // seragam coklat emas
         }
 
+        /// <summary>
+        /// Kunci gambar asli musuh reguler suatu babak, misalnya enemy_Melee_d1.
+        /// Babak yang belum punya gambar sendiri meminjam gambar babak lain.
+        /// Mengembalikan null bila tidak ada gambar asli sama sekali.
+        /// </summary>
+        public static string EnemyArtKey(EnemyClass cls, int dungeon)
+        {
+            string key = "enemy_" + cls + "_d" + Mathf.Clamp(dungeon, 1, GameConfig.DungeonCount);
+            if (Find(key) != null) return key;
+            for (int d = 1; d <= GameConfig.DungeonCount; d++)
+                if (Find("enemy_" + cls + "_d" + d) != null) return "enemy_" + cls + "_d" + d;
+            return null;
+        }
+
+        /// <summary>Gambar musuh reguler: gambar asli babaknya, atau placeholder per varian.</summary>
+        public static Sprite Enemy(EnemyClass cls, int variant, int dungeon)
+        {
+            string key = EnemyArtKey(cls, dungeon);
+            return key != null ? Find(key) : Enemy(cls, variant);
+        }
+
         public static Sprite Enemy(EnemyClass cls, int variant)
         {
             return Get("enemy_" + cls + "_" + variant, delegate
@@ -332,19 +405,36 @@ namespace MiniBarHeroes
             ".LLLLLL..LLLLLL."
         };
 
-        /// <summary>Warna khas bos untuk tiap era dungeon.</summary>
+        /// <summary>Warna khas bos placeholder untuk tiap babak.</summary>
         public static Color BossTheme(int dungeon)
         {
             switch (Mathf.Clamp(dungeon, 1, 3))
             {
-                case 1:  return new Color(0.72f, 0.20f, 0.22f);   // Portugis - merah anggur
-                case 2:  return new Color(0.90f, 0.55f, 0.15f);   // VOC      - jingga
-                default: return new Color(0.85f, 0.85f, 0.90f);   // Jepang   - putih perak
+                case 1:  return new Color(0.72f, 0.20f, 0.22f);   // Babak 1 - merah anggur
+                case 2:  return new Color(0.90f, 0.55f, 0.15f);   // Babak 2 - jingga
+                default: return new Color(0.85f, 0.85f, 0.90f);   // Babak 3 - putih perak
             }
+        }
+
+        /// <summary>
+        /// Kunci gambar asli bos suatu babak. Bos yang belum punya gambar
+        /// meminjam gambar bos babak 1 (atau babak lain yang tersedia).
+        /// Mengembalikan null bila tidak ada gambar bos asli sama sekali.
+        /// </summary>
+        public static string BossArtKey(int dungeon)
+        {
+            string key = "boss_" + Mathf.Clamp(dungeon, 1, GameConfig.DungeonCount);
+            if (Find(key) != null) return key;
+            for (int d = 1; d <= GameConfig.DungeonCount; d++)
+                if (Find("boss_" + d) != null) return "boss_" + d;
+            return null;
         }
 
         public static Sprite Boss(int dungeon)
         {
+            string art = BossArtKey(dungeon);
+            if (art != null) return Find(art);
+
             return Get("boss_" + dungeon, delegate
             {
                 Color main = BossTheme(dungeon);
@@ -373,18 +463,16 @@ namespace MiniBarHeroes
                 {
                     { 'B', new Color(0.85f, 0.87f, 0.92f) },   // bilah
                     { 'G', new Color(0.55f, 0.38f, 0.20f) },   // gagang
-                    { 'W', new Color(0.42f, 0.28f, 0.16f) },   // kayu busur
-                    { 'S', new Color(0.95f, 0.92f, 0.55f) },   // tali / permata
-                    { 'M', new Color(0.60f, 0.42f, 0.95f) }    // aura sihir
+                    { 'S', new Color(0.95f, 0.78f, 0.30f) }    // hiasan emas
                 };
 
                 string[] art;
-                if (k == HeroClass.Warrior)
+                if (k == HeroClass.Thrower)          // tombak Kanjeng Kyai Pleret
+                    art = new[] { ".B.", "BBB", ".S.", ".G.", ".G.", ".G.", ".G.", ".G.", ".G." };
+                else if (k == HeroClass.Warrior)     // golok Ciomas
+                    art = new[] { "..B", ".BB", ".BB", ".B.", ".B.", "BB.", "B..", "G..", "G.." };
+                else                                 // parang kelewang
                     art = new[] { ".B.", ".B.", ".B.", ".B.", ".B.", ".B.", "BBB", ".G.", ".G." };
-                else if (k == HeroClass.Archer)
-                    art = new[] { "WS.", "W.S", "W.S", "W.S", "W.S", "W.S", "W.S", "WS.", "..." };
-                else
-                    art = new[] { ".M.", "MMM", ".M.", ".W.", ".W.", ".W.", ".W.", ".W.", ".W." };
 
                 return FinishCentered(FromArt(art, pal), Ppu);
             });
@@ -411,17 +499,18 @@ namespace MiniBarHeroes
         // ============================================================
         //  Proyektil
         // ============================================================
-        public static Sprite Arrow()
+        /// <summary>Tombak lemparan Sultan Agung, mata tombak menghadap kanan.</summary>
+        public static Sprite Spear()
         {
-            return Get("proj_arrow", delegate
+            return Get("proj_spear", delegate
             {
                 Dictionary<char, Color> pal = new Dictionary<char, Color>
                 {
-                    { 'S', new Color(0.90f, 0.92f, 0.96f) },
-                    { 'W', new Color(0.52f, 0.36f, 0.20f) },
-                    { 'F', new Color(0.95f, 0.85f, 0.35f) }
+                    { 'S', new Color(0.90f, 0.92f, 0.96f) },   // mata tombak
+                    { 'W', new Color(0.52f, 0.36f, 0.20f) },   // gagang kayu
+                    { 'F', new Color(0.95f, 0.78f, 0.30f) }    // hiasan emas
                 };
-                string[] art = { "..WWWWWS", "FWWWWWSS", "..WWWWWS" };
+                string[] art = { "..........FS..", "WWWWWWWWWWFSSS", "..........FS.." };
                 return FinishCentered(FromArt(art, pal), Ppu);
             });
         }
@@ -440,9 +529,6 @@ namespace MiniBarHeroes
             });
         }
 
-        public static Sprite Fireball() { return Circle(9, new Color(1f, 0.45f, 0.12f), "fire"); }
-        public static Sprite Iceball()  { return Circle(9, new Color(0.40f, 0.78f, 1f), "ice"); }
-        public static Sprite MagicBolt(){ return Circle(6, new Color(0.72f, 0.48f, 1f), "magic"); }
         public static Sprite Blast()    { return Circle(24, new Color(1f, 0.35f, 0.25f), "blast"); }
 
         // ============================================================
@@ -588,12 +674,12 @@ namespace MiniBarHeroes
                 switch (slot)
                 {
                     case EquipSlot.Senjata:
-                        if (k == HeroClass.Warrior)
-                            art = new[] { "...B...", "...B...", "...B...", "...B...", "..BBB..", "...G...", "...G..." };
-                        else if (k == HeroClass.Archer)
-                            art = new[] { ".WS....", "W..S...", "W...S..", "W...S..", "W..S...", ".WS....", "......." };
-                        else
-                            art = new[] { "..MMM..", ".MMMMM.", "..MMM..", "...W...", "...W...", "...W...", "...W..." };
+                        if (k == HeroClass.Thrower)          // tombak Kanjeng Kyai Pleret
+                            art = new[] { ".....BB", "....BBB", "...SB..", "..G....", ".G.....", "G......", "......." };
+                        else if (k == HeroClass.Warrior)     // golok Ciomas
+                            art = new[] { "......B", ".....BB", "....BB.", "...BB..", "..BB...", ".G.....", "G......" };
+                        else                                 // parang kelewang dan perisai
+                            art = new[] { "CC...B.", "CCC..B.", "CSC..B.", "CCC..B.", "CCC.BB.", ".C..G..", "....G.." };
                         break;
 
                     case EquipSlot.PelindungKepala:
@@ -615,6 +701,50 @@ namespace MiniBarHeroes
                 return FinishCentered(FromArt(art, pal), Ppu);
             });
         }
+
+        /// <summary>
+        /// Ubin ikon perlengkapan bergambar asli untuk satu tingkat kelangkaan
+        /// (Umum = tingkat 1 sampai Legenda = tingkat 5), misalnya
+        /// equip_Senjata_Thrower_3 atau equip_PelindungKepala_5. Senjata berbeda
+        /// tiap kelas, perlengkapan lain sama untuk ketiga pahlawan. Mengembalikan
+        /// null bila ubinnya belum ada.
+        /// </summary>
+        public static Sprite EquipTile(EquipSlot slot, HeroClass k, Rarity r)
+        {
+            int t = (int)r + 1;
+            return slot == EquipSlot.Senjata ? Find("equip_" + slot + "_" + k + "_" + t)
+                                             : Find("equip_" + slot + "_" + t);
+        }
+
+        /// <summary>Ubin Batu Magis bergambar asli, misalnya gem_Nilam_2, atau null.</summary>
+        public static Sprite GemTile(GemType g, Rarity r)
+        {
+            return Find("gem_" + g + "_" + ((int)r + 1));
+        }
+
+        /// <summary>Ubin Batu Magis bila ada, atau lambang permata buatan kode.</summary>
+        public static Sprite GemIcon(GemType g, Rarity r)
+        {
+            Sprite s = GemTile(g, r);
+            return s != null ? s : Gem(g);
+        }
+
+        /// <summary>Koin Stuiver untuk jumlah emas, atau lingkaran emas bila belum ada.</summary>
+        public static Sprite CoinIcon()
+        {
+            Sprite s = Find("ui_emas");
+            return s != null ? s : Circle(10, UITheme.Gold, "koin");
+        }
+
+        /// <summary>Bola pengalaman, atau lingkaran biru bila belum ada.</summary>
+        public static Sprite ExpIcon()
+        {
+            Sprite s = Find("ui_pengalaman");
+            return s != null ? s : Circle(10, UITheme.BarExp, "pengalaman");
+        }
+
+        /// <summary>Logo utama "Mini Bar Heroes: War of Batavia", atau null.</summary>
+        public static Sprite MainLogo() { return Find("logo_utama"); }
 
         // ============================================================
         //  Latar belakang & lantai per tema dungeon

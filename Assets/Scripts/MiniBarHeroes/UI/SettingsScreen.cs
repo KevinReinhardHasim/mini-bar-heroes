@@ -298,6 +298,12 @@ namespace MiniBarHeroes
         static readonly string[] GameDevNames =
         { "logo_gamedev", "GameDev_FTI_UNTAR_Logo", "logo-gamedev", "gamedev_fti_untar_logo" };
 
+        /// <summary>
+        /// Logo utama "Mini Bar Heroes: War of Batavia" dari tim visual; bila
+        /// belum ada, dipakai logo MBH yang sama dengan ikon aplikasi.
+        /// </summary>
+        static readonly string[] GameLogoNames = { "logo_utama", "logo_mbh" };
+
         protected override void BuildBody()
         {
             float w  = BodyWidth;
@@ -306,14 +312,25 @@ namespace MiniBarHeroes
             LogoBox("LogoUntar",   UntarNames,   "LOGO\nUNIVERSITAS\nTARUMANAGARA",   0f,        lw);
             LogoBox("LogoGameDev", GameDevNames, "LOGO\nGAME DEVELOPMENT\nFTI UNTAR", lw + 12f, lw);
 
+            // Logo permainan di kiri judul. Bila berkasnya belum ada, judul
+            // kembali memakai seluruh lebar baris.
+            Sprite gameLogo = LoadLogo(GameLogoNames);
+            float tx = gameLogo != null ? 106f : 0f;
+
+            Image logo = UIKit.NewImage(Body, "LogoPermainan", gameLogo, Color.white);
+            UIKit.TopLeft(logo, 0f, 150f, 96f, 64f);
+            logo.preserveAspect = true;
+            logo.raycastTarget  = false;
+            logo.gameObject.SetActive(gameLogo != null);
+
             Text title = UIKit.Label(Body, GameConfig.GameTitle, 22, UITheme.Gold,
                                      TextAnchor.MiddleLeft, FontStyle.Bold);
-            UIKit.TopLeft(title, 0f, 150f, w, 28f);
+            UIKit.TopLeft(title, tx, 150f, w - tx, 28f);
 
             Text sub = UIKit.WrapLabel(Body,
                 "Permainan bermain peran dua dimensi yang berjalan sendiri di atas bilah tugas Windows",
-                UITheme.FontSmall, UITheme.TextDim);
-            UIKit.TopLeft(sub, 0f, 178f, w, 38f);
+                gameLogo != null ? UITheme.FontTiny : UITheme.FontSmall, UITheme.TextDim);
+            UIKit.TopLeft(sub, tx, 180f, w - tx, 36f);
 
             Text body = UIKit.WrapLabel(Body,
                 "Versi " + GameConfig.GameVersion + "\n\n" +

@@ -14,7 +14,12 @@ namespace MiniBarHeroes
     /// </summary>
     public static class StartupRegistry
     {
+#if MBH_ALFA
+        // Build uji alfa memakai pintasan sendiri agar tidak menimpa pintasan build biasa.
+        const string ShortcutName = "Mini Bar Heroes Uji Alfa.url";
+#else
         const string ShortcutName = "Mini Bar Heroes.url";
+#endif
 
         static string ShortcutPath
         {

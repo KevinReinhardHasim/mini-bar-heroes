@@ -20,6 +20,17 @@ namespace MiniBarHeroes
         Unit  _target;
         Transform _weapon;
         float _swing;
+        bool  _windup;
+
+        /// <summary>
+        /// Rona varian kedua tiap kelas musuh. Aset asli hanya punya satu
+        /// gambar per kelas, jadi varian kedua dibedakan lewat warnanya.
+        /// </summary>
+        public static Color VariantTint(EnemyClass cls)
+        {
+            return cls == EnemyClass.Melee ? new Color(1f, 0.86f, 0.60f)    // keemasan
+                                           : new Color(0.80f, 1f, 0.74f);   // hijau zaitun
+        }
 
         public static EnemyUnit Spawn(BattleManager battle, EnemyClass cls, int variant,
                                       StatBlock stats, float x)
@@ -42,8 +53,18 @@ namespace MiniBarHeroes
                 ? Random.Range(0f, 0.5f)
                 : Random.Range(0f, 2.2f);
 
-            e.BuildVisual(battle, SpriteFactory.Enemy(cls, variant), 20,
+            // Babak yang belum punya gambar musuh sendiri meminjam gambar babak 1.
+            string art = SpriteFactory.EnemyArtKey(cls, battle.Dungeon);
+            e.BuildVisual(battle, SpriteFactory.Enemy(cls, variant, battle.Dungeon), 20,
                           GameConfig.EnemyWorldHeight, 0.62f, UITheme.BarHp, true);
+
+            if (art != null)
+            {
+                e.SetFrames(SpriteFactory.Frames(art, "walk"), SpriteFactory.Frames(art, "attack"));
+                if (variant == 1) e.SetBodyColor(VariantTint(cls));
+                e.State = EnemyState.Spawn;
+                return e;
+            }
 
             GameObject w = new GameObject("Weapon");
             w.transform.SetParent(e.BodyPivotTransform, false);
@@ -97,6 +118,7 @@ namespace MiniBarHeroes
             {
                 State   = EnemyState.Advance;
                 Walking = true;
+                _windup = false;
                 Walk(dt);
                 return;
             }
@@ -104,10 +126,18 @@ namespace MiniBarHeroes
             Walking = false;
             State   = EnemyState.Attack;
 
+            float interval = GameConfig.AttackInterval(Stats.AttackSpeed);
+            if (!_windup && _attackTimer > 0f && _attackTimer <= WindupFor(interval))
+            {
+                _windup = true;
+                PoseWindup(WindupFor(interval));
+            }
+
             if (_attackTimer <= 0f)
             {
+                _windup = false;
                 DoAttack(_target);
-                _attackTimer = GameConfig.AttackInterval(Stats.AttackSpeed);
+                _attackTimer = interval;
             }
         }
 
@@ -127,6 +157,7 @@ namespace MiniBarHeroes
         {
             _swing = 1f;
             PlayAttackLunge();
+            PoseStrike(StrikeFor(GameConfig.AttackInterval(Stats.AttackSpeed)));
 
             if (Klass == EnemyClass.Melee)
             {

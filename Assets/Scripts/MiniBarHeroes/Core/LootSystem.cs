@@ -13,7 +13,7 @@ namespace MiniBarHeroes
         //  Peti Harta
         // ============================================================
 
-        /// <summary>Peluang musuh menjatuhkan Peti Harta (40% reguler, 100% bos).</summary>
+        /// <summary>Peluang musuh menjatuhkan Peti Harta (35% reguler, 100% bos).</summary>
         public static ItemInstance RollChestDrop(bool isBoss)
         {
             float chance = isBoss ? GameConfig.ChestDropChanceBoss : GameConfig.ChestDropChanceRegular;
@@ -35,14 +35,29 @@ namespace MiniBarHeroes
             return Rarity.Umum;
         }
 
+        /// <summary>Mengundi jenis isi peti: 0 perlengkapan, 1 permata, 2 Batu Segel.</summary>
+        static int RollContent()
+        {
+            float[] w = GameConfig.ChestContentWeights;
+            float roll = Random.value;
+            float acc = 0f;
+            for (int i = 0; i < w.Length; i++)
+            {
+                acc += w[i];
+                if (roll <= acc) return i;
+            }
+            return 0;
+        }
+
         /// <summary>
         /// Membuka Peti Harta. Isi peti adalah salah satu dari perlengkapan,
-        /// permata, atau Batu Segel dengan peluang yang sama (kurang lebih 33%).
+        /// permata, atau Batu Segel menurut GameConfig.ChestContentWeights
+        /// (45%, 45%, dan 10%).
         /// </summary>
         public static ItemInstance OpenChest(ChestType type, int currentDungeon)
         {
             Rarity r = RollRarity(type);
-            int pick = Random.Range(0, 3);
+            int pick = RollContent();
 
             if (pick == 0)
             {
@@ -86,7 +101,7 @@ namespace MiniBarHeroes
             ItemInstance first = picks[0];
             if (first.Kind != ItemKind.Equipment && first.Kind != ItemKind.Gem)
             {
-                reason = "Hanya perlengkapan dan permata yang dapat disintesis.";
+                reason = "Hanya perlengkapan dan Batu Magis yang dapat disintesis.";
                 return false;
             }
             if (first.Tier == Rarity.Legenda)
@@ -104,7 +119,7 @@ namespace MiniBarHeroes
                 }
                 if (picks[i].kind != first.kind)
                 {
-                    reason = "Perlengkapan tidak dapat digabung bersama permata.";
+                    reason = "Perlengkapan tidak dapat digabung bersama Batu Magis.";
                     return false;
                 }
             }
@@ -161,7 +176,7 @@ namespace MiniBarHeroes
             }
             if (gem == null || gem.Kind != ItemKind.Gem)
             {
-                message = "Pilih satu permata.";
+                message = "Pilih satu Batu Magis.";
                 return false;
             }
             for (int i = 0; i < equip.sockets.Length; i++)

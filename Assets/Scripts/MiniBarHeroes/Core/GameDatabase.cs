@@ -12,7 +12,7 @@ namespace MiniBarHeroes
         public StatMod(StatType type, float value) { Type = type; Value = value; }
     }
 
-    /// <summary>Definisi statis satu pahlawan (Tabel 3.1).</summary>
+    /// <summary>Definisi statis satu pahlawan (Tabel 3.5).</summary>
     public class HeroDef
     {
         public HeroClass Klass;
@@ -26,7 +26,7 @@ namespace MiniBarHeroes
         public string    Description;
     }
 
-    /// <summary>Definisi statis satu keahlian (Tabel 3.3).</summary>
+    /// <summary>Definisi statis satu keahlian (Tabel 3.7).</summary>
     public class SkillDef
     {
         public string    Id;
@@ -38,72 +38,72 @@ namespace MiniBarHeroes
 
     /// <summary>
     /// Basis data statis Mini Bar Heroes: pahlawan, keahlian, perlengkapan,
-    /// dan permata. Seluruh angka mengacu pada Tabel 3.1, 3.3, 3.7, 3.8, dan 3.9.
+    /// dan permata. Seluruh angka mengacu pada Tabel 3.5, 3.7, 3.16, 3.17, dan 3.19.
     /// </summary>
     public static class GameDatabase
     {
         // ============================================================
-        //  Pahlawan (Tabel 3.1)
+        //  Pahlawan (Tabel 3.5)
         // ============================================================
         public static readonly HeroDef[] Heroes =
         {
             new HeroDef
             {
-                Klass = HeroClass.Warrior,
-                Name = "Kapten Patimura", ClassName = "Kesatria",
-                WeaponName = "Pedang", HeadgearName = "Helm",
+                Klass = HeroClass.Tanker,
+                Name = "Kapitan Jonker", ClassName = "Petarung",
+                WeaponName = "Parang Kelewang dan Perisai", HeadgearName = "Batok",
                 Hp = 100f, Armor = 30f, Attack = 20f, AtkSpeed = 5f,
                 CritChance = 5f, CritDamage = 5f, MoveSpeed = 10f,
-                Range = GameConfig.RangeWarrior,
+                Range = GameConfig.RangeTanker,
                 Tint = new Color(0.85f, 0.30f, 0.25f),
-                Description = "Garda depan bertipe melee dengan HP dan Pertahanan tertinggi, " +
-                              "tetapi kecepatan serang paling rendah. Berperan sebagai tank."
+                Description = "Petarung berparang dan berperisai di barisan terdepan, dengan Nyawa " +
+                              "dan Pertahanan tertinggi tetapi serangan paling lambat."
             },
             new HeroDef
             {
-                Klass = HeroClass.Archer,
-                Name = "Larasati", ClassName = "Pemanah",
-                WeaponName = "Panah", HeadgearName = "Ikat Kepala",
+                Klass = HeroClass.Thrower,
+                Name = "Sultan Agung", ClassName = "Pelempar",
+                WeaponName = "Kanjeng Kyai Pleret", HeadgearName = "Batok",
                 Hp = 50f, Armor = 10f, Attack = 20f, AtkSpeed = 10f,
                 CritChance = 5f, CritDamage = 5f, MoveSpeed = 10f,
-                Range = GameConfig.RangeArcher,
-                Tint = new Color(0.35f, 0.75f, 0.40f),
-                Description = "Karakter lincah dengan serangan proyektil jarak jauh dan " +
-                              "kecepatan serang tertinggi, namun HP serta pertahanan terendah."
+                Range = GameConfig.RangeThrower,
+                Tint = new Color(0.86f, 0.66f, 0.26f),
+                Description = "Pelempar tombak jarak jauh dengan Kecepatan Serang tertinggi, tetapi " +
+                              "Nyawa dan Pertahanan paling rendah. Cocok di belakang."
             },
             new HeroDef
             {
-                Klass = HeroClass.Sorcerer,
-                Name = "Pangeran Diponegoro", ClassName = "Penyihir",
-                WeaponName = "Tongkat Sihir", HeadgearName = "Topi",
+                Klass = HeroClass.Warrior,
+                Name = "Sultan Ageng", ClassName = "Pejuang",
+                WeaponName = "Golok Ciomas", HeadgearName = "Batok",
                 Hp = 50f, Armor = 10f, Attack = 20f, AtkSpeed = 5f,
                 CritChance = 10f, CritDamage = 10f, MoveSpeed = 10f,
-                Range = GameConfig.RangeSorcerer,
-                Tint = new Color(0.55f, 0.45f, 0.90f),
-                Description = "Penyerang sihir jarak jauh dengan peluang dan daya kritikal " +
-                              "tertinggi. Kedua keahliannya memberi kerusakan kelipatan Serangan."
+                Range = GameConfig.RangeWarrior,
+                Tint = new Color(0.40f, 0.55f, 0.88f),
+                Description = "Pejuang bergolok Ciomas dengan Peluang dan Kerusakan Kritis " +
+                              "tertinggi. Pertahanannya tipis, cocok di barisan tengah."
             }
         };
 
         public static HeroDef Hero(HeroClass k) { return Heroes[(int)k]; }
 
         // ============================================================
-        //  Keahlian pahlawan (Tabel 3.3)
+        //  Keahlian pahlawan (Tabel 3.7)
         // ============================================================
         public static readonly SkillDef[] Skills =
         {
-            new SkillDef { Id = "archer_boost",  Owner = HeroClass.Archer,  Name = "Peningkatan Super",
+            new SkillDef { Id = "thrower_boost",  Owner = HeroClass.Thrower, Name = "Peningkatan Super",
                            Effect = "Menggandakan Kecepatan Serang total (x2) selama 5 detik", Cooldown = 10f },
-            new SkillDef { Id = "archer_pierce", Owner = HeroClass.Archer,  Name = "Panah Tajam",
-                           Effect = "Panah menembus dan mengenai seluruh musuh dalam satu garis lurus", Cooldown = 15f },
-            new SkillDef { Id = "warrior_charge",Owner = HeroClass.Warrior, Name = "Pantang Mundur",
+            new SkillDef { Id = "thrower_pierce", Owner = HeroClass.Thrower, Name = "Tombak Tajam",
+                           Effect = "Tombak menembus dan mengenai seluruh musuh dalam satu garis lurus", Cooldown = 15f },
+            new SkillDef { Id = "warrior_charge", Owner = HeroClass.Warrior, Name = "Pantang Mundur",
                            Effect = "Menerjang barisan musuh dan memberi kerusakan x2 Serangan total", Cooldown = 20f },
-            new SkillDef { Id = "warrior_combo", Owner = HeroClass.Warrior, Name = "Serangan Beruntun",
-                           Effect = "Menyerang 10 kali cepat dengan Kecepatan Serang total x2", Cooldown = 25f },
-            new SkillDef { Id = "sorc_fire",     Owner = HeroClass.Sorcerer,Name = "Bola Api",
-                           Effect = "Menembakkan bola api dengan kerusakan 10x Serangan total", Cooldown = 10f },
-            new SkillDef { Id = "sorc_ice",      Owner = HeroClass.Sorcerer,Name = "Bola Es",
-                           Effect = "Menembakkan bola es dengan kerusakan 12x Serangan total", Cooldown = 10f }
+            new SkillDef { Id = "warrior_combo",  Owner = HeroClass.Warrior, Name = "Serangan Beruntun",
+                           Effect = "Menyerang 10 kali berturut-turut dengan Kecepatan Serang total x2", Cooldown = 25f },
+            new SkillDef { Id = "tanker_guard",   Owner = HeroClass.Tanker,  Name = "Peningkatan Hebat",
+                           Effect = "Menggandakan Pertahanan total (x2) selama 5 detik", Cooldown = 10f },
+            new SkillDef { Id = "tanker_barrage", Owner = HeroClass.Tanker,  Name = "Serangan Bertubi-tubi",
+                           Effect = "Menyerang 8 kali berturut-turut dengan Kecepatan Serang total x2", Cooldown = 15f }
         };
 
         public static List<SkillDef> SkillsOf(HeroClass k)
@@ -115,14 +115,15 @@ namespace MiniBarHeroes
         }
 
         // Parameter numerik keahlian.
-        public const float ArcherBoostDuration   = 5f;    // durasi Peningkatan Super
-        public const float ArcherBoostMultiplier = 2f;
-        public const int   PierceMaxTargets      = 99;   // menembus seluruh musuh dalam satu garis
-        public const float WarriorChargeMult     = 2f;
-        public const int   ComboHitCount         = 10;
-        public const float ComboSpeedMultiplier  = 2f;
-        public const float FireballMultiplier    = 10f;
-        public const float IceballMultiplier     = 12f;
+        public const float ThrowerBoostDuration   = 5f;   // durasi Peningkatan Super
+        public const float ThrowerBoostMultiplier = 2f;
+        public const int   PierceMaxTargets       = 99;   // menembus seluruh musuh dalam satu garis
+        public const float WarriorChargeMult      = 2f;
+        public const int   ComboHitCount          = 10;   // Serangan Beruntun
+        public const float ComboSpeedMultiplier   = 2f;
+        public const float TankerGuardDuration    = 5f;   // durasi Peningkatan Hebat
+        public const float TankerGuardMultiplier  = 2f;
+        public const int   BarrageHitCount        = 8;    // Serangan Bertubi-tubi
 
         // ============================================================
         //  Perlengkapan (Tabel 3.7 & 3.8)
@@ -136,10 +137,10 @@ namespace MiniBarHeroes
                 case EquipSlot.Senjata:         return Hero(k).WeaponName;
                 // Selain senjata bersifat universal, sehingga namanya tidak
                 // lagi dibedakan menurut kelas pahlawan.
-                case EquipSlot.PelindungKepala: return "Pelindung Kepala";
-                case EquipSlot.Baju:            return "Baju";
+                case EquipSlot.PelindungKepala: return "Batok";
+                case EquipSlot.Baju:            return "Goni";
                 case EquipSlot.SarungTangan:    return "Sarung Tangan";
-                default:                        return "Sepatu";
+                default:                        return "Tarumpah";
             }
         }
 
@@ -147,23 +148,24 @@ namespace MiniBarHeroes
 
         public static readonly Color[] RarityColors =
         {
+            // Mengikuti warna latar ubin aset tingkat 1 sampai 5.
             new Color(0.78f, 0.78f, 0.78f),   // Umum    - abu
-            new Color(0.35f, 0.72f, 1.00f),   // Langka  - biru
-            new Color(0.55f, 0.90f, 0.45f),   // Unik    - hijau
+            new Color(0.45f, 0.84f, 0.32f),   // Langka  - hijau
+            new Color(0.36f, 0.62f, 1.00f),   // Unik    - biru
             new Color(0.80f, 0.45f, 1.00f),   // Mistis  - ungu
-            new Color(1.00f, 0.72f, 0.22f)    // Legenda - emas
+            new Color(1.00f, 0.56f, 0.22f)    // Legenda - jingga
         };
 
-        // Tabel 3.8 - nilai stat perlengkapan per tingkat kelangkaan.
+        // Tabel 3.17 - nilai stat perlengkapan per tingkat kelangkaan.
         // Indeks array = Rarity (Umum .. Legenda).
-        static readonly float[] PanahAtkSpd   = {  2f,  4f,  7f, 11f, 16f };
-        static readonly float[] PanahCritDmg  = { 10f, 20f, 35f, 55f, 80f };
+        static readonly float[] TombakAtkSpd   = {  2f,  4f,  7f, 11f, 16f };
+        static readonly float[] TombakCritDmg  = { 10f, 20f, 35f, 55f, 80f };
 
-        static readonly float[] PedangAtk     = {  5f, 10f, 18f, 28f, 40f };
-        static readonly float[] PedangCritDmg = { 10f, 20f, 35f, 55f, 80f };
+        static readonly float[] GolokAtk       = {  5f, 10f, 18f, 28f, 40f };
+        static readonly float[] GolokCritDmg   = { 10f, 20f, 35f, 55f, 80f };
 
-        static readonly float[] TongkatCdr    = {  5f, 10f, 16f, 22f, 30f };
-        static readonly float[] TongkatCritDmg= { 10f, 20f, 35f, 55f, 80f };
+        static readonly float[] ParangArmor    = { 10f, 20f, 30f, 40f, 50f };
+        static readonly float[] ParangCritDmg  = { 10f, 20f, 35f, 55f, 80f };
 
         static readonly float[] HelmHp        = { 20f, 40f, 70f,110f,160f };
         static readonly float[] HelmArmor     = {  5f, 10f, 18f, 28f, 40f };
@@ -189,20 +191,23 @@ namespace MiniBarHeroes
             switch (slot)
             {
                 case EquipSlot.Senjata:
-                    if (k == HeroClass.Archer)
+                    if (k == HeroClass.Thrower)
                     {
-                        mods.Add(new StatMod(StatType.AttackSpeed, PanahAtkSpd[i]));
-                        mods.Add(new StatMod(StatType.CritDamage,  PanahCritDmg[i]));
+                        // Kanjeng Kyai Pleret milik Sultan Agung
+                        mods.Add(new StatMod(StatType.AttackSpeed, TombakAtkSpd[i]));
+                        mods.Add(new StatMod(StatType.CritDamage,  TombakCritDmg[i]));
                     }
                     else if (k == HeroClass.Warrior)
                     {
-                        mods.Add(new StatMod(StatType.BonusAttack, PedangAtk[i]));
-                        mods.Add(new StatMod(StatType.CritDamage,  PedangCritDmg[i]));
+                        // Golok Ciomas milik Sultan Ageng
+                        mods.Add(new StatMod(StatType.BonusAttack, GolokAtk[i]));
+                        mods.Add(new StatMod(StatType.CritDamage,  GolokCritDmg[i]));
                     }
                     else
                     {
-                        mods.Add(new StatMod(StatType.CooldownRed, TongkatCdr[i]));
-                        mods.Add(new StatMod(StatType.CritDamage,  TongkatCritDmg[i]));
+                        // Parang Kelewang dan Perisai milik Kapitan Jonker
+                        mods.Add(new StatMod(StatType.Armor,      ParangArmor[i]));
+                        mods.Add(new StatMod(StatType.CritDamage, ParangCritDmg[i]));
                     }
                     break;
 
@@ -233,36 +238,36 @@ namespace MiniBarHeroes
         // ============================================================
         //  Permata (Tabel 3.9)
         // ============================================================
-        public static readonly string[] GemNames  = { "Delima", "Topaz", "Zamrud", "Safir", "Ametis", "Oniks" };
-        public static readonly string[] GemColorNames = { "Merah", "Kuning", "Hijau", "Biru", "Ungu", "Hitam" };
+        public static readonly string[] GemNames  = { "Delima", "Selong", "Zamrud", "Nilam", "Kalimaya", "Segoro" };
+        public static readonly string[] GemColorNames = { "Merah", "Jingga", "Hijau", "Biru", "Ungu", "Cokelat" };
 
         public static readonly Color[] GemColors =
         {
-            new Color(0.90f, 0.20f, 0.25f),  // Delima - merah
-            new Color(0.98f, 0.84f, 0.25f),  // Topaz  - kuning
-            new Color(0.30f, 0.85f, 0.45f),  // Zamrud - hijau
-            new Color(0.30f, 0.55f, 0.95f),  // Safir  - biru
-            new Color(0.70f, 0.35f, 0.95f),  // Ametis - ungu
-            new Color(0.25f, 0.25f, 0.30f)   // Oniks  - hitam
+            new Color(0.90f, 0.20f, 0.25f),  // Delima   - merah
+            new Color(0.95f, 0.62f, 0.30f),  // Selong   - jingga
+            new Color(0.40f, 0.85f, 0.55f),  // Zamrud   - hijau
+            new Color(0.25f, 0.50f, 0.98f),  // Nilam    - biru
+            new Color(0.68f, 0.44f, 0.86f),  // Kalimaya - ungu
+            new Color(0.74f, 0.50f, 0.32f)   // Segoro   - cokelat
         };
 
-        static readonly float[] DelimaVal = {  3f,  6f, 11f, 17f, 25f };  // +Bonus Attack
-        static readonly float[] TopazVal  = {  1f,  2f,  4f,  6f,  9f };  // +Attack Speed
-        static readonly float[] ZamrudVal = {  2f,  4f,  6f,  9f, 13f };  // -Cooldown (%)
-        static readonly float[] SafirVal  = {  2f,  4f,  7f, 11f, 16f };  // +Move Speed
-        static readonly float[] AmetisVal = {  6f, 12f, 20f, 32f, 48f };  // +Crit Damage (%)
-        static readonly float[] OniksVal  = {  1f,  2f, 3.5f, 5.5f, 8f }; // +Dodge (%)
+        static readonly float[] DelimaVal   = {  3f,  6f, 11f, 17f, 25f };  // +Bonus Attack
+        static readonly float[] SelongVal   = {  1f,  2f,  4f,  6f,  9f };  // +Attack Speed
+        static readonly float[] ZamrudVal   = {  2f,  4f,  6f,  9f, 13f };  // -Cooldown (%)
+        static readonly float[] NilamVal    = {  2f,  4f,  7f, 11f, 16f };  // +Move Speed
+        static readonly float[] KalimayaVal = {  6f, 12f, 20f, 32f, 48f };  // +Crit Damage (%)
+        static readonly float[] SegoroVal   = {  1f,  2f, 3.5f, 5.5f, 8f }; // +Dodge (%)
 
         public static StatType GemStat(GemType g)
         {
             switch (g)
             {
-                case GemType.Delima: return StatType.BonusAttack;
-                case GemType.Topaz:  return StatType.AttackSpeed;
-                case GemType.Zamrud: return StatType.CooldownRed;
-                case GemType.Safir:  return StatType.MoveSpeed;
-                case GemType.Ametis: return StatType.CritDamage;
-                default:             return StatType.Dodge;
+                case GemType.Delima:   return StatType.BonusAttack;
+                case GemType.Selong:   return StatType.AttackSpeed;
+                case GemType.Zamrud:   return StatType.CooldownRed;
+                case GemType.Nilam:    return StatType.MoveSpeed;
+                case GemType.Kalimaya: return StatType.CritDamage;
+                default:               return StatType.Dodge;
             }
         }
 
@@ -271,12 +276,12 @@ namespace MiniBarHeroes
             int i = (int)r;
             switch (g)
             {
-                case GemType.Delima: return DelimaVal[i];
-                case GemType.Topaz:  return TopazVal[i];
-                case GemType.Zamrud: return ZamrudVal[i];
-                case GemType.Safir:  return SafirVal[i];
-                case GemType.Ametis: return AmetisVal[i];
-                default:             return OniksVal[i];
+                case GemType.Delima:   return DelimaVal[i];
+                case GemType.Selong:   return SelongVal[i];
+                case GemType.Zamrud:   return ZamrudVal[i];
+                case GemType.Nilam:    return NilamVal[i];
+                case GemType.Kalimaya: return KalimayaVal[i];
+                default:               return SegoroVal[i];
             }
         }
 
@@ -284,12 +289,12 @@ namespace MiniBarHeroes
         {
             switch (g)
             {
-                case GemType.Delima: return "+Bonus Serangan";
-                case GemType.Topaz:  return "+Kecepatan Serang";
-                case GemType.Zamrud: return "-Jeda Kemampuan";
-                case GemType.Safir:  return "+Kecepatan Gerak";
-                case GemType.Ametis: return "+Kerusakan Kritis";
-                default:             return "+Kelit";
+                case GemType.Delima:   return "+Bonus Serangan";
+                case GemType.Selong:   return "+Kecepatan Serang";
+                case GemType.Zamrud:   return "-Jeda Kemampuan";
+                case GemType.Nilam:    return "+Kecepatan Gerak";
+                case GemType.Kalimaya: return "+Kerusakan Kritis";
+                default:               return "+Kelit";
             }
         }
 

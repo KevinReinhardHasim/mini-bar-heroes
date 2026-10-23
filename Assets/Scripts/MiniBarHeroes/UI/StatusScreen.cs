@@ -54,7 +54,7 @@ namespace MiniBarHeroes
                 HeroClass k = (HeroClass)TabToHero(i);
                 HeroDef def = GameDatabase.Hero(k);
 
-                Button b = UIKit.IconButton(Body, def.ClassName, SpriteFactory.Hero(k),
+                Button b = UIKit.IconButton(Body, def.ClassName, SpriteFactory.Portrait(k),
                                             def.Name, def.ClassName + ". " + def.Description,
                                             delegate { _heroIndex = TabToHero(idx); Refresh(); }, 4f);
                 UIKit.TopLeft(b, i * 38f, 0f, 34f, 34f);
@@ -70,9 +70,9 @@ namespace MiniBarHeroes
         {
             switch (t)
             {
-                case 0:  return (int)HeroClass.Warrior;
-                case 1:  return (int)HeroClass.Sorcerer;
-                default: return (int)HeroClass.Archer;
+                case 0:  return (int)HeroClass.Tanker;
+                case 1:  return (int)HeroClass.Warrior;
+                default: return (int)HeroClass.Thrower;
             }
         }
 
@@ -80,8 +80,8 @@ namespace MiniBarHeroes
         {
             switch ((HeroClass)heroIndex)
             {
-                case HeroClass.Warrior:  return 0;
-                case HeroClass.Sorcerer: return 1;
+                case HeroClass.Tanker:  return 0;
+                case HeroClass.Warrior: return 1;
                 default:                 return 2;
             }
         }

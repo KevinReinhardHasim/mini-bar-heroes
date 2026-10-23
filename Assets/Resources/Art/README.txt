@@ -1,13 +1,18 @@
 Letakkan sprite asli (PNG, Texture Type: Sprite) di folder ini.
-Nama berkas harus sama dengan nama kunci pada SpriteFactory, misalnya:
+Nama berkas harus sama dengan nama kunci pada SpriteFactory.
 
-  hero_Warrior, hero_Archer, hero_Sorcerer
-  enemy_Melee_0, enemy_Melee_1, enemy_Ranged_0, enemy_Ranged_1
-  boss_1, boss_2, boss_3
-  gem_Delima ... gem_Oniks, chest_Biasa, chest_Bos
-  seal_Fajar, seal_Senja, seal_Purnama
-  floor_1, sky_1, skyline_1_0, ...
-  logo_fti, logo_gamedev
+Aset "War of Batavia" karya Kevin Tanudjaja yang sudah terpasang:
 
-Berkas yang ditemukan otomatis menggantikan sprite placeholder.
-Daftar lengkap ada pada PANDUAN_MINI_BAR_HEROES.md bagian 5.
+  hero_Tanker (Kapitan Jonker), hero_Warrior (Sultan Ageng), hero_Thrower (Sultan Agung)
+  hero_<Kelas>_walk_0/1, hero_<Kelas>_attack_0/1, potret_<Kelas>
+  enemy_Melee_d1, enemy_Ranged_d1 (+ _walk_N, _attack_N)
+  boss_1, boss_2 (+ _attack_N, _ultimate_N)
+  proj_spear, fx_tebasan_Warrior, skill_<id skill>
+  equip_Senjata_<Kelas>_1..5, equip_<Slot>_1..5, gem_<Batu Magis>_1..5
+  chest_Biasa, chest_Bos, ui_emas, ui_pengalaman, logo_utama, logo_mbh
+  bg_1_langit_kosong .. bg_3_langit_kosong, floor_1 .. floor_3
+
+Frame karakter menghadap kanan dan berpivot di tengah kaki. Babak yang belum
+punya gambar musuh atau bos sendiri meminjam gambar babak 1. Berkas yang tidak
+ada diganti sprite placeholder buatan kode.
+Daftar lengkap ada pada PANDUAN_MINI_BAR_HEROES.md bagian 5 dan 26.

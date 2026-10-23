@@ -19,11 +19,33 @@ namespace MiniBarHeroes
     /// </summary>
     public static class SaveSystem
     {
-        const string FileName = "minibarheroes_save.json";
+#if MBH_ALFA
+        /// <summary>
+        /// Build uji alfa menyimpan kemajuannya di berkas sendiri, sehingga
+        /// bermain di build uji alfa tidak pernah mengubah kemajuan build biasa.
+        /// </summary>
+        public const string MainFileName = "minibarheroes_alfa.json";
+#else
+        public const string MainFileName = "minibarheroes_save.json";
+#endif
+
+        /// <summary>Berkas simpanan build biasa dan Unity Editor.</summary>
+        public const string ReleaseFileName = "minibarheroes_save.json";
+
+        /// <summary>
+        /// Berkas simpanan yang sedang dipakai. [Penguji] Mode Uji menggantinya
+        /// dengan berkas simpanan uji sehingga simpanan utama tidak tersentuh.
+        /// </summary>
+        public static string FileName = MainFileName;
 
         public static string SavePath
         {
-            get { return Path.Combine(Application.persistentDataPath, FileName); }
+            get { return PathOf(FileName); }
+        }
+
+        public static string PathOf(string fileName)
+        {
+            return Path.Combine(Application.persistentDataPath, fileName);
         }
 
         public static void Save(PlayerProfile profile)
@@ -43,6 +65,7 @@ namespace MiniBarHeroes
 
         public static PlayerProfile Load()
         {
+            CopyReleaseSaveOnce();
             try
             {
                 if (File.Exists(SavePath))
@@ -61,6 +84,27 @@ namespace MiniBarHeroes
                 Debug.LogWarning("[SaveSystem] Gagal memuat simpanan: " + e.Message);
             }
             return PlayerProfile.CreateNew();
+        }
+
+        /// <summary>
+        /// Build uji alfa yang baru pertama kali dibuka memulai kemajuannya dari
+        /// salinan simpanan build biasa; sesudah itu keduanya berjalan sendiri.
+        /// </summary>
+        static void CopyReleaseSaveOnce()
+        {
+#if MBH_ALFA
+            if (FileName != MainFileName) return;
+            try
+            {
+                string own     = PathOf(MainFileName);
+                string release = PathOf(ReleaseFileName);
+                if (!File.Exists(own) && File.Exists(release)) File.Copy(release, own);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[SaveSystem] Gagal menyalin simpanan build biasa: " + e.Message);
+            }
+#endif
         }
 
         public static void DeleteSave()
@@ -89,7 +133,10 @@ namespace MiniBarHeroes
                 if (it.Kind == ItemKind.Equipment)
                 {
                     // Hanya senjata yang terikat kelas; simpanan lama dirapikan.
+                    // Perlengkapan universal di simpanan lama masih membawa
+                    // kelas acak, yang membuat barang sama tidak mau menumpuk.
                     it.classBound = it.Slot == EquipSlot.Senjata;
+                    if (!it.classBound) it.heroClass = 0;
 
                     if (it.sockets == null || it.sockets.Length != GameConfig.GemSlotsPerEquip)
                         it.sockets = new GemSocket[GameConfig.GemSlotsPerEquip];

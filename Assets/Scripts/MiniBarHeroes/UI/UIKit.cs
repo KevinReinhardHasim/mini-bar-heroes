@@ -548,7 +548,8 @@ namespace MiniBarHeroes
 
             icon = NewImage(frame.transform, "Icon", IconSprite(item), Color.white);
             icon.type = Image.Type.Simple;
-            Stretch(icon, 5f, 5f, 5f, 5f);
+            float inset = IconInset(item, 5f);
+            Stretch(icon, inset, inset, inset, inset);
             icon.preserveAspect = true;
             icon.raycastTarget  = false;
             if (item == null) icon.color = new Color(1f, 1f, 1f, 0.16f);
@@ -564,9 +565,44 @@ namespace MiniBarHeroes
             return frame;
         }
 
+        /// <summary>
+        /// Ubin bergambar asli untuk barang ini sesuai tingkat kelangkaannya,
+        /// atau null bila belum ada. Ubin sudah memuat latar dan bingkai warna
+        /// kelangkaannya sendiri, jadi digambar hampir memenuhi kotaknya.
+        /// </summary>
+        public static Sprite TileSprite(ItemInstance item)
+        {
+            if (item == null) return null;
+            if (item.Kind == ItemKind.Equipment) return SpriteFactory.EquipTile(item.Slot, item.Klass, item.Tier);
+            if (item.Kind == ItemKind.Gem)       return SpriteFactory.GemTile(item.Gem, item.Tier);
+            return null;
+        }
+
+        /// <summary>Jarak ikon ke tepi kotaknya: ubin hampir memenuhi kotak, ikon lain diberi ruang.</summary>
+        public static float IconInset(ItemInstance item, float normal)
+        {
+            return TileSprite(item) != null ? 2f : normal;
+        }
+
+        /// <summary>
+        /// Mengatur jarak ikon ke tepi kotaknya saat isinya berganti. Berbeda
+        /// dengan Stretch, nilai ini selalu diterapkan, termasuk pada objek
+        /// yang tersimpan di scene, sebab bergantung pada barang yang tampil.
+        /// </summary>
+        public static void SetIconInset(Image icon, float left, float bottom, float right, float top)
+        {
+            RectTransform rt = icon.rectTransform;
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = new Vector2(left, bottom);
+            rt.offsetMax = new Vector2(-right, -top);
+        }
+
         public static Sprite IconSprite(ItemInstance item)
         {
             if (item == null) return UISpriteFactory.Solid();
+            Sprite tile = TileSprite(item);
+            if (tile != null) return tile;
             switch (item.Kind)
             {
                 case ItemKind.Equipment: return SpriteFactory.EquipIcon(item.Slot, item.Klass);
