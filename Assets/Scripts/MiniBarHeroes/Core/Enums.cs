@@ -61,7 +61,8 @@ namespace MiniBarHeroes
     {
         Fajar   = 0,  // membuka stage bos 1-10
         Senja   = 1,  // membuka stage bos 2-10
-        Purnama = 2   // membuka stage bos 3-10
+        Purnama = 2,  // membuka stage bos 3-10
+        GameDev = 3   // easter egg (2026-12-02): membuka Portal Rahasia Mr Rius, barang permanen
     }
 
     /// <summary>Jenis Peti Harta (Tabel 3.11).</summary>
@@ -129,7 +130,8 @@ namespace MiniBarHeroes
         Suara,
         Lainnya,
         PanahKiri,
-        PanahKanan
+        PanahKanan,
+        Buku            // Ensiklopedia (2026-12-02)
     }
 
     public enum ScreenId
@@ -146,7 +148,11 @@ namespace MiniBarHeroes
         Death     = 9,
         Status    = 10,
         Offline   = 11,  // Hadiah Saat Ditinggal (Gambar 3.7)
-        Penguji   = 12   // [Penguji] Panel Penguji untuk uji alfa
+        Penguji   = 12,  // [Penguji] Panel Penguji untuk uji alfa
+        Panduan   = 13,  // Panduan singkat di awal permainan (2026-11-06)
+        Ensiklopedia  = 14,  // Koleksi Batu Magis, kisah pahlawan, babak, dan tokoh (2026-12-02)
+        DiBalikDesain = 15,  // Cerita di balik desain game, dari Pengaturan (2026-12-02)
+        Rahasia       = 16   // Jendela easter egg GameDev: temuan batu dan kemenangan Mr Rius (2026-12-02)
     }
 
     /// <summary>State FSM pahlawan (Gambar 3.4).</summary>

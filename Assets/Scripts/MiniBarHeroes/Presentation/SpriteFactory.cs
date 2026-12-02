@@ -270,6 +270,13 @@ namespace MiniBarHeroes
             return s != null ? s : Hero(k);
         }
 
+        /// <summary>Gambar full render pahlawan untuk kartu jendela Pahlawan; cadangannya gambar badan.</summary>
+        public static Sprite FullRender(HeroClass k)
+        {
+            Sprite s = Find("full_" + k);
+            return s != null ? s : Hero(k);
+        }
+
         /// <summary>Efek tebasan senjata pahlawan, atau null bila tidak ada.</summary>
         public static Sprite Slash(HeroClass k) { return Find("fx_tebasan_" + k); }
 
@@ -428,6 +435,23 @@ namespace MiniBarHeroes
             for (int d = 1; d <= GameConfig.DungeonCount; d++)
                 if (Find("boss_" + d) != null) return "boss_" + d;
             return null;
+        }
+
+        /// <summary>
+        /// Gambar Mr Rius, bos rahasia easter egg GameDev (2026-12-02):
+        /// boss_rius.png beserta frame boss_rius_attack_* dan boss_rius_ultimate_*.
+        /// Bila berkasnya tidak ada, dipinjam gambar bos Babak 3.
+        /// </summary>
+        public static Sprite BossRius()
+        {
+            Sprite s = Find(GameConfig.MrRiusArt);
+            return s != null ? s : Boss(GameConfig.DungeonCount);
+        }
+
+        /// <summary>Gambar apa pun di Resources/Art menurut namanya (tanpa .png), atau null.</summary>
+        public static Sprite Art(string key)
+        {
+            return string.IsNullOrEmpty(key) ? null : Find(key);
         }
 
         public static Sprite Boss(int dungeon)
@@ -623,6 +647,12 @@ namespace MiniBarHeroes
             });
         }
 
+        /// <summary>
+        /// Ikon Batu Segel. Sejak 2026-11-11 dipakai gambar dari perancang visual
+        /// (Drive "Segel 1-3", disimpan sebagai seal_Fajar/Senja/Purnama.png:
+        /// Segel 1 untuk Babak 1 dan seterusnya); gambar piksel di bawah ini
+        /// hanya cadangan bila berkasnya tidak ada.
+        /// </summary>
         public static Sprite SealStoneIcon(SealStone s)
         {
             return Get("seal_" + s, delegate
@@ -955,6 +985,21 @@ namespace MiniBarHeroes
                             "........"
                         };
                         break;
+                    case UiIcon.Buku:
+                        // Buku bersampul merah bata dengan lambang emas (2026-12-02).
+                        c = new Color32(0xE0, 0x7A, 0x5C, 0xFF);
+                        art = new[]
+                        {
+                            ".CCCCCC.",
+                            "CAAAAAAC",
+                            "CAABBAAC",
+                            "CABAABAC",
+                            "CAABBAAC",
+                            "CAAAAAAC",
+                            "CBBBBBBC",
+                            ".CCCCCC."
+                        };
+                        break;
                     case UiIcon.Permata:
                         c = new Color32(0xB9, 0x7C, 0xE8, 0xFF);
                         art = new[]
@@ -1242,6 +1287,55 @@ namespace MiniBarHeroes
         }
 
         /// <summary>
+        /// Letak kesepuluh simpul tahap di atas jalan yang tergambar pada Map 1-3
+        /// dari perancang visual (Drive, 2026-11-09), dalam satuan 0..1 dari kiri
+        /// bawah gambar. Tahap 1 di ujung bawah jalan dan tahap bos di bangunan
+        /// paling atas. Jarak antarsimpul cukup untuk simpul aktif yang bercincin
+        /// emas (lihat MiniBarHeroesValidator).
+        /// </summary>
+        static readonly Vector2[][] ArtMapNodeUv =
+        {
+            new[] {   // Babak 1 - Benteng Holandia: jalan setapak naik ke gerbang benteng
+                new Vector2(0.470f, 0.070f), new Vector2(0.440f, 0.170f), new Vector2(0.570f, 0.270f),
+                new Vector2(0.560f, 0.370f), new Vector2(0.470f, 0.460f), new Vector2(0.380f, 0.530f),
+                new Vector2(0.470f, 0.600f), new Vector2(0.520f, 0.690f), new Vector2(0.480f, 0.780f),
+                new Vector2(0.480f, 0.895f)
+            },
+            new[] {   // Babak 2 - Teluk Banten: jalan pasir menyusuri teluk ke kastel
+                new Vector2(0.164f, 0.073f), new Vector2(0.229f, 0.194f), new Vector2(0.429f, 0.223f),
+                new Vector2(0.600f, 0.274f), new Vector2(0.529f, 0.375f), new Vector2(0.736f, 0.462f),
+                new Vector2(0.857f, 0.543f), new Vector2(0.786f, 0.677f), new Vector2(0.543f, 0.785f),
+                new Vector2(0.514f, 0.892f)
+            },
+            new[] {   // Babak 3 - Pejongkoran: jalan berkelok di antara perkampungan
+                new Vector2(0.786f, 0.133f), new Vector2(0.471f, 0.200f), new Vector2(0.171f, 0.281f),
+                new Vector2(0.471f, 0.328f), new Vector2(0.886f, 0.382f), new Vector2(0.614f, 0.500f),
+                new Vector2(0.157f, 0.543f), new Vector2(0.229f, 0.626f), new Vector2(0.600f, 0.751f),
+                new Vector2(0.514f, 0.872f)
+            }
+        };
+
+        /// <summary>Apakah babak ini sudah memakai gambar peta dari perancang visual.</summary>
+        public static bool HasArtMap(int dungeon)
+        {
+            return Find("map_" + Mathf.Clamp(dungeon, 1, GameConfig.DungeonCount)) != null;
+        }
+
+        /// <summary>
+        /// Posisi simpul tahap ke-index pada peta babak tertentu. Peta dari
+        /// perancang visual memakai letak jalannya sendiri; peta sementara
+        /// buatan kode memakai jalur berkelok <see cref="MapNodeUv(int)"/>.
+        /// </summary>
+        public static Vector2 MapNodeUv(int dungeon, int index)
+        {
+            int d = Mathf.Clamp(dungeon, 1, GameConfig.DungeonCount);
+            int i = Mathf.Clamp(index, 0, GameConfig.StagesPerDungeon - 1);
+            if (HasArtMap(d) && d - 1 < ArtMapNodeUv.Length && i < ArtMapNodeUv[d - 1].Length)
+                return ArtMapNodeUv[d - 1][i];
+            return MapNodeUv(i);
+        }
+
+        /// <summary>
         /// Latar peta satu ACT. Bila tim visual sudah mengirim gambarnya,
         /// berkas Assets/Resources/Art/map_&lt;dungeon&gt;.png dipakai apa adanya;
         /// selama belum ada, peta sementara digambar dari kode dengan gaya
@@ -1251,6 +1345,18 @@ namespace MiniBarHeroes
         {
             int d = Mathf.Clamp(dungeon, 1, GameConfig.DungeonCount);
             return Get("map_" + d, delegate { return BuildActMap(d); });
+        }
+
+        /// <summary>
+        /// Gambar kecil untuk tab babak di Portal: potongan bagian atas peta
+        /// (map_tab_&lt;dungeon&gt;.png) dengan perbandingan sisi tab, supaya
+        /// petanya tidak gepeng. Cadangannya peta babak itu sendiri.
+        /// </summary>
+        public static Sprite ActMapTab(int dungeon)
+        {
+            int d = Mathf.Clamp(dungeon, 1, GameConfig.DungeonCount);
+            Sprite s = Find("map_tab_" + d);
+            return s != null ? s : ActMap(d);
         }
 
         const int MapW = 178, MapH = 200;

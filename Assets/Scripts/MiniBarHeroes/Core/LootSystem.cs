@@ -52,12 +52,15 @@ namespace MiniBarHeroes
         /// <summary>
         /// Membuka Peti Harta. Isi peti adalah salah satu dari perlengkapan,
         /// permata, atau Batu Segel menurut GameConfig.ChestContentWeights
-        /// (45%, 45%, dan 10%).
+        /// (45%, 45%, dan 10%). Peti yang keluar Legenda selalu berisi
+        /// perlengkapan atau permata, sehingga peluang Legenda di tabel peti
+        /// sama dengan peluang mendapat barang Legenda.
         /// </summary>
         public static ItemInstance OpenChest(ChestType type, int currentDungeon)
         {
             Rarity r = RollRarity(type);
             int pick = RollContent();
+            if (r == Rarity.Legenda && pick == 2) pick = Random.value < 0.5f ? 0 : 1;
 
             if (pick == 0)
             {
@@ -94,19 +97,19 @@ namespace MiniBarHeroes
             reason = "";
             if (picks == null || picks.Count != GameConfig.SynthesisInputCount)
             {
-                reason = "Pilih tepat " + GameConfig.SynthesisInputCount + " barang bertingkat kelangkaan sama.";
+                reason = "Pilih tepat " + GameConfig.SynthesisInputCount + " barang dengan kelangkaan sama.";
                 return false;
             }
 
             ItemInstance first = picks[0];
             if (first.Kind != ItemKind.Equipment && first.Kind != ItemKind.Gem)
             {
-                reason = "Hanya perlengkapan dan Batu Magis yang dapat disintesis.";
+                reason = "Hanya perlengkapan dan Batu Magis yang bisa digabung.";
                 return false;
             }
             if (first.Tier == Rarity.Legenda)
             {
-                reason = "Tingkat Legenda sudah maksimum.";
+                reason = "Barang Legenda sudah paling tinggi, tidak bisa digabung lagi.";
                 return false;
             }
 
@@ -114,12 +117,12 @@ namespace MiniBarHeroes
             {
                 if (picks[i].rarity != first.rarity)
                 {
-                    reason = "Seluruh bahan harus bertingkat kelangkaan sama.";
+                    reason = "Semua bahan harus sama kelangkaannya.";
                     return false;
                 }
                 if (picks[i].kind != first.kind)
                 {
-                    reason = "Perlengkapan tidak dapat digabung bersama Batu Magis.";
+                    reason = "Perlengkapan tidak bisa digabung dengan Batu Magis.";
                     return false;
                 }
             }
@@ -133,7 +136,7 @@ namespace MiniBarHeroes
 
         /// <summary>
         /// Peluang keberhasilan Synthesis menurut tingkat rarity bahan:
-        /// Umum 90%, Langka 80%, Unik 70%, Mistis 60%.
+        /// Umum 60%, Langka 50%, Unik 35%, Mistis 5% (GameConfig.SynthesisChanceByTier).
         /// </summary>
         public static float SynthesisChance(Rarity sourceTier)
         {
@@ -187,11 +190,11 @@ namespace MiniBarHeroes
                     s.filled    = true;
                     s.gemType   = gem.gemType;
                     s.gemRarity = gem.rarity;
-                    message = gem.DisplayName() + " disematkan pada " + equip.DisplayName() + ".";
+                    message = gem.DisplayName() + " dipasang pada " + equip.DisplayName() + ".";
                     return true;
                 }
             }
-            message = "Seluruh slot dekorasi sudah terisi.";
+            message = "Semua tempat Batu Magis sudah terisi.";
             return false;
         }
 
@@ -205,10 +208,10 @@ namespace MiniBarHeroes
         {
             message = "";
             if (equip == null || equip.Kind != ItemKind.Equipment) { message = "Pilih satu perlengkapan."; return false; }
-            if (socketIndex < 0 || socketIndex >= equip.sockets.Length) { message = "Slot tidak sah."; return false; }
+            if (socketIndex < 0 || socketIndex >= equip.sockets.Length) { message = "Tempat itu tidak bisa dipakai."; return false; }
 
             GemSocket s = equip.sockets[socketIndex];
-            if (s == null || !s.filled) { message = "Slot dekorasi kosong."; return false; }
+            if (s == null || !s.filled) { message = "Tempat itu masih kosong."; return false; }
 
             message = GameDatabase.GemNames[s.gemType] + " dilepas dan hilang.";
             s.filled = false;

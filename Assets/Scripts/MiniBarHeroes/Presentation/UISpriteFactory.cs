@@ -47,6 +47,51 @@ namespace MiniBarHeroes
         {
             int size = radius * 2 + 8;
             Texture2D t = NewTex(size, size);
+            PaintRoundRect(t, radius, borderWidth, fill, border, innerGlow, studs);
+
+            int b = radius + 2;
+            return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
+                                 100f, 0, SpriteMeshType.FullRect,
+                                 new Vector4(b, b, b, b));
+        }
+
+        // ============================================================
+        //  Tema (2026-12-02)
+        // ============================================================
+        static readonly List<System.Action> _gambarUlang = new List<System.Action>();
+
+        /// <summary>
+        /// Persegi membulat yang warnanya mengikuti tema UITheme. Teksturnya
+        /// dicatat supaya bisa digambar ulang di tempat saat tema berganti;
+        /// semua Image yang memakai sprite ini langsung ikut berubah.
+        /// </summary>
+        static Sprite RoundRectTema(string key, int radius, int borderWidth,
+                                    System.Func<Color> fill, System.Func<Color> border,
+                                    System.Func<Color> innerGlow, bool studs)
+        {
+            Sprite s = RoundRect(key, radius, borderWidth, fill(), border(), innerGlow(), studs);
+            Texture2D t = s.texture;
+            _gambarUlang.Add(delegate
+            {
+                if (t != null) PaintRoundRect(t, radius, borderWidth, fill(), border(), innerGlow(), studs);
+            });
+            return s;
+        }
+
+        /// <summary>Menggambar ulang seluruh panel, kartu, kotak, dan tombol dengan warna tema yang aktif.</summary>
+        public static void GambarUlangTema()
+        {
+            for (int i = 0; i < _gambarUlang.Count; i++) _gambarUlang[i]();
+        }
+
+        static Color Tanpa() { return new Color(0, 0, 0, 0); }
+
+        static void PaintRoundRect(Texture2D t, int radius, int borderWidth,
+                                   Color fill, Color border, Color innerGlow, bool studs)
+        {
+            int size = t.width;
+            Color32[] kosong = new Color32[size * t.height];
+            t.SetPixels32(kosong);
 
             float r  = radius;
             float bw = borderWidth;
@@ -106,10 +151,35 @@ namespace MiniBarHeroes
             }
 
             t.Apply();
-            int b = radius + 2;
-            return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f),
-                                 100f, 0, SpriteMeshType.FullRect,
-                                 new Vector4(b, b, b, b));
+        }
+
+        /// <summary>
+        /// Sinar memancar untuk latar Batu Segel GameDev (2026-12-02): kipas
+        /// garis terang yang memudar ke tepi, diputar pelan oleh PutarPelan.
+        /// </summary>
+        public static Sprite Sinar()
+        {
+            return Get("sinar", delegate
+            {
+                const int n = 128;
+                Texture2D t = NewTex(n, n);
+                float c = (n - 1) * 0.5f;
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float dx = x - c, dy = y - c;
+                        float d = Mathf.Sqrt(dx * dx + dy * dy) / c;
+                        if (d > 1f) continue;
+                        float sudut = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg + 360f;
+                        float pita = Mathf.Repeat(sudut, 30f);
+                        float garis = pita < 11f ? 1f : 0f;
+                        float a = garis * Mathf.Clamp01(1f - d) * Mathf.Clamp01(d * 4f);
+                        t.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                    }
+                t.Apply();
+                return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f,
+                                     0, SpriteMeshType.FullRect);
+            });
         }
 
         static void DrawStud(Texture2D t, int cx, int cy, Color c)
@@ -159,8 +229,8 @@ namespace MiniBarHeroes
         {
             return Get("panel", delegate
             {
-                return RoundRect("panel", 14, 3, UITheme.PanelFill, UITheme.GoldBorder,
-                                 UITheme.PanelInner, false);
+                return RoundRectTema("panel", 14, 3, () => UITheme.PanelFill, () => UITheme.GoldBorder,
+                                     () => UITheme.PanelInner, false);
             });
         }
 
@@ -169,8 +239,8 @@ namespace MiniBarHeroes
         {
             return Get("card", delegate
             {
-                return RoundRect("card", 8, 2, UITheme.CardFill, UITheme.CardBorder,
-                                 new Color(0, 0, 0, 0), false);
+                return RoundRectTema("card", 8, 2, () => UITheme.CardFill, () => UITheme.CardBorder,
+                                     Tanpa, false);
             });
         }
 
@@ -179,8 +249,8 @@ namespace MiniBarHeroes
         {
             return Get("slot", delegate
             {
-                return RoundRect("slot", 6, 2, UITheme.SlotFill, UITheme.SlotBorder,
-                                 new Color(0, 0, 0, 0), false);
+                return RoundRectTema("slot", 6, 2, () => UITheme.SlotFill, () => UITheme.SlotBorder,
+                                     Tanpa, false);
             });
         }
 
@@ -189,8 +259,8 @@ namespace MiniBarHeroes
         {
             return Get("banner", delegate
             {
-                return RoundRect("banner", 10, 2, UITheme.BannerFill, UITheme.GoldBorder,
-                                 new Color(0, 0, 0, 0), false);
+                return RoundRectTema("banner", 10, 2, () => UITheme.BannerFill, () => UITheme.GoldBorder,
+                                     Tanpa, false);
             });
         }
 
@@ -204,46 +274,76 @@ namespace MiniBarHeroes
             return Get("mapnode_" + st, delegate
             {
                 Color fill, ring;
-                switch (st)
-                {
-                    case 1:  // sudah tuntas
-                        fill = new Color32(0xF3, 0xEE, 0xDF, 0xFF);
-                        ring = new Color32(0x4E, 0x8C, 0x50, 0xFF);
-                        break;
-                    case 2:  // terkunci
-                        fill = new Color32(0x9B, 0x86, 0x63, 0xFF);
-                        ring = new Color32(0x5B, 0x4A, 0x33, 0xFF);
-                        break;
-                    case 3:  // stage bos
-                        fill = new Color32(0xE0, 0x50, 0x44, 0xFF);
-                        ring = new Color32(0x6E, 0x1A, 0x16, 0xFF);
-                        break;
-                    default: // terbuka, belum tuntas
-                        fill = new Color32(0xEA, 0xDC, 0xB8, 0xFF);
-                        ring = new Color32(0x7A, 0x5E, 0x33, 0xFF);
-                        break;
-                }
-                return Circle(fill, ring);
+                NodeColors(st, out fill, out ring);
+                return Circle(fill, ring, 64, 0f);
             });
         }
 
-        static Sprite Circle(Color fill, Color ring)
+        /// <summary>
+        /// Medali simpul tahap yang sedang dimainkan (2026-11-11): medali biasa
+        /// yang dikelilingi cincin emas, supaya letak pemain langsung terlihat
+        /// di atas gambar peta. Sprite ini dipasang pada tombol yang 10 satuan
+        /// lebih besar, sehingga medali di dalamnya tetap seukuran simpul lain.
+        /// </summary>
+        public static Sprite MapNodeCurrent(int state)
         {
-            const int Size = 64;
-            Texture2D t = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            int st = Mathf.Clamp(state, 0, 3);
+            return Get("mapnode_kini_" + st, delegate
+            {
+                Color fill, ring;
+                NodeColors(st, out fill, out ring);
+                return Circle(fill, ring, 80, 10f);
+            });
+        }
+
+        static void NodeColors(int st, out Color fill, out Color ring)
+        {
+            switch (st)
+            {
+                case 1:  // sudah tuntas
+                    fill = new Color32(0xF3, 0xEE, 0xDF, 0xFF);
+                    ring = new Color32(0x4E, 0x8C, 0x50, 0xFF);
+                    break;
+                case 2:  // terkunci
+                    fill = new Color32(0x9B, 0x86, 0x63, 0xFF);
+                    ring = new Color32(0x5B, 0x4A, 0x33, 0xFF);
+                    break;
+                case 3:  // stage bos
+                    fill = new Color32(0xE0, 0x50, 0x44, 0xFF);
+                    ring = new Color32(0x6E, 0x1A, 0x16, 0xFF);
+                    break;
+                default: // terbuka, belum tuntas
+                    fill = new Color32(0xEA, 0xDC, 0xB8, 0xFF);
+                    ring = new Color32(0x7A, 0x5E, 0x33, 0xFF);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Medali bundar. Bila <paramref name="gold"/> lebih dari nol, tepi
+        /// luarnya diberi cincin emas setebal itu (dalam piksel tekstur).
+        /// </summary>
+        static Sprite Circle(Color fill, Color ring, int size, float gold)
+        {
+            Texture2D t = new Texture2D(size, size, TextureFormat.RGBA32, false);
             t.filterMode = FilterMode.Bilinear;
             t.wrapMode   = TextureWrapMode.Clamp;
 
-            float c = (Size - 1) * 0.5f;
-            float rOuter = c - 1f;
-            float rRing  = rOuter - 5f;
+            Color goldFill = new Color32(0xFF, 0xD5, 0x4A, 0xFF);
+            Color goldEdge = new Color32(0x8A, 0x6A, 0x12, 0xFF);
 
-            for (int y = 0; y < Size; y++)
-                for (int x = 0; x < Size; x++)
+            float c = (size - 1) * 0.5f;
+            float rOuter = c - 1f;
+            float rNode  = rOuter - gold;
+            float rRing  = rNode - 5f * rNode / 30.5f;
+
+            for (int y = 0; y < size; y++)
+                for (int x = 0; x < size; x++)
                 {
                     float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
                     Color px;
                     if (d > rOuter)      px = new Color(0f, 0f, 0f, 0f);
+                    else if (d > rNode)  px = (d > rOuter - 1.5f || d < rNode + 1f) ? goldEdge : goldFill;
                     else if (d > rRing)  px = ring;
                     else                 px = d < rRing * 0.55f
                                             ? Color.Lerp(fill, Color.white, 0.25f) : fill;
@@ -251,15 +351,49 @@ namespace MiniBarHeroes
                 }
 
             t.Apply();
-            return Sprite.Create(t, new Rect(0, 0, Size, Size), new Vector2(0.5f, 0.5f), 100f);
+            return Sprite.Create(t, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), 100f);
+        }
+
+        /// <summary>
+        /// Kain bendera merah berujung belah untuk penanda tahap yang sedang
+        /// dimainkan pada peta Portal (2026-11-11). Tulisan tahapnya, misalnya
+        /// "1-8", diletakkan di atas kain ini oleh PortalScreen.
+        /// </summary>
+        public static Sprite FlagCloth()
+        {
+            return Get("bendera_kain", delegate
+            {
+                const int W = 72, H = 36;
+                const float Notch = 10f, Edge = 3f;
+                Texture2D t = NewTex(W, H);
+
+                Color fill = new Color32(0xC8, 0x2E, 0x28, 0xFF);
+                Color edge = new Color32(0x5A, 0x10, 0x0C, 0xFF);
+                float cy = (H - 1) * 0.5f;
+
+                for (int y = 0; y < H; y++)
+                {
+                    // Tepi kanan masuk ke dalam di tengah tinggi kain (ujung belah).
+                    float right = (W - 1) - Notch * (1f - Mathf.Abs(y - cy) / cy);
+                    for (int x = 0; x < W; x++)
+                    {
+                        if (x > right) continue;
+                        bool tepi = x < Edge || y < Edge || y >= H - Edge || right - x < Edge * 1.3f;
+                        t.SetPixel(x, y, tepi ? edge : fill);
+                    }
+                }
+
+                t.Apply();
+                return Sprite.Create(t, new Rect(0, 0, W, H), new Vector2(0.5f, 0.5f), 100f);
+            });
         }
 
         public static Sprite Button()
         {
             return Get("button", delegate
             {
-                return RoundRect("button", 7, 2, UITheme.ButtonFill, UITheme.ButtonBorder,
-                                 new Color(0, 0, 0, 0), false);
+                return RoundRectTema("button", 7, 2, () => UITheme.ButtonFill, () => UITheme.ButtonBorder,
+                                     Tanpa, false);
             });
         }
 
@@ -267,8 +401,8 @@ namespace MiniBarHeroes
         {
             return Get("button_active", delegate
             {
-                return RoundRect("button_active", 7, 2, UITheme.ButtonActiveFill, UITheme.GoldBorder,
-                                 new Color(0, 0, 0, 0), false);
+                return RoundRectTema("button_active", 7, 2, () => UITheme.ButtonActiveFill, () => UITheme.GoldBorder,
+                                     Tanpa, false);
             });
         }
 
@@ -276,8 +410,8 @@ namespace MiniBarHeroes
         {
             return Get("button_off", delegate
             {
-                return RoundRect("button_off", 7, 2, UITheme.ButtonOffFill, UITheme.ButtonOffBorder,
-                                 new Color(0, 0, 0, 0), false);
+                return RoundRectTema("button_off", 7, 2, () => UITheme.ButtonOffFill, () => UITheme.ButtonOffBorder,
+                                     Tanpa, false);
             });
         }
 
@@ -297,8 +431,8 @@ namespace MiniBarHeroes
         {
             return Get("bar_track", delegate
             {
-                return RoundRect("bar_track", 4, 1, UITheme.BarTrack, UITheme.BarTrackBorder,
-                                 new Color(0, 0, 0, 0), false);
+                return RoundRectTema("bar_track", 4, 1, () => UITheme.BarTrack, () => UITheme.BarTrackBorder,
+                                     Tanpa, false);
             });
         }
 
@@ -316,8 +450,29 @@ namespace MiniBarHeroes
         {
             return Get("hud_strip", delegate
             {
-                return RoundRect("hud_strip", 6, 1, UITheme.HudFill, UITheme.HudBorder,
-                                 new Color(0, 0, 0, 0), false);
+                return RoundRectTema("hud_strip", 6, 1, () => UITheme.HudFill, () => UITheme.HudBorder,
+                                     Tanpa, false);
+            });
+        }
+
+        /// <summary>Lingkaran putih bertepi halus, misalnya untuk lencana jumlah.</summary>
+        public static Sprite Circle()
+        {
+            return Get("circle", delegate
+            {
+                const int n = 32;
+                Texture2D t = NewTex(n, n);
+                t.filterMode = FilterMode.Bilinear;
+                float r = n * 0.5f - 0.5f;
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float d = Mathf.Sqrt((x - r) * (x - r) + (y - r) * (y - r));
+                        t.SetPixel(x, y, new Color(1f, 1f, 1f, Mathf.Clamp01(r + 0.5f - d)));
+                    }
+                t.Apply();
+                return Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n,
+                                     0, SpriteMeshType.FullRect);
             });
         }
 

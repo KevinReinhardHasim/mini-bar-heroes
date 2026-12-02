@@ -94,7 +94,11 @@ namespace MiniBarHeroes
         float    _walkClock;
 
         /// <summary>Jumlah frame jalan per detik.</summary>
-        const float WalkFps = 6f;
+        const float WalkFps = 8f;
+
+        // Tubuh naik 2 piksel (40 piksel per satuan) pada frame kaki terangkat.
+        const float WalkBob = 0.05f;
+        int _walkFrame;
 
         /// <summary>Diisi turunan: true selama unit sedang bergerak (untuk animasi jalan).</summary>
         protected bool Walking;
@@ -279,7 +283,8 @@ namespace MiniBarHeroes
             else if (Walking && _walk.Length > 0)
             {
                 _walkClock += dt;
-                s = _walk[(int)(_walkClock * WalkFps) % _walk.Length];
+                _walkFrame = (int)(_walkClock * WalkFps) % _walk.Length;
+                s = _walk[_walkFrame];
             }
             else
             {
@@ -299,10 +304,12 @@ namespace MiniBarHeroes
             else         _bobPhase = Mathf.MoveTowards(_bobPhase, Mathf.Round(_bobPhase / Mathf.PI) * Mathf.PI, dt * 6f);
 
             // Frame jalan aset asli sudah menggambarkan langkah, jadi tubuhnya
-            // cukup diayun tipis tanpa dimiringkan. Unit tanpa frame jalan
-            // (misalnya musuh jarak jauh) tetap diayun dan dimiringkan.
+            // cukup naik sedikit pada frame ganjil (kaki terangkat), tanpa
+            // dimiringkan. Unit tanpa frame jalan (bos) tetap diayun dan dimiringkan.
             bool langkah = _walk.Length > 0;
-            float bob  = Walking ? Mathf.Abs(Mathf.Sin(_bobPhase)) * (langkah ? 0.02f : 0.045f) : 0f;
+            float bob  = !Walking ? 0f
+                       : langkah  ? (_walkFrame % 2 == 1 ? WalkBob : 0f)
+                                  : Mathf.Abs(Mathf.Sin(_bobPhase)) * 0.045f;
             float tilt = Walking && !langkah ? Mathf.Sin(_bobPhase) * 1.6f : 0f;
 
             if (_lungeAmount > 0f) _lungeAmount = Mathf.MoveTowards(_lungeAmount, 0f, dt * 5f);
@@ -335,7 +342,7 @@ namespace MiniBarHeroes
             if (res.Dodged)
             {
                 if (Battle != null)
-                    Battle.ShowFloatingText(transform.position, "MISS",
+                    Battle.ShowFloatingText(transform.position, "MELESET",
                                             new Color(0.82f, 0.86f, 0.92f), false);
                 return res;
             }

@@ -103,7 +103,7 @@ namespace MiniBarHeroes
             }
 
             PakaiProfil(p);
-            _app.Toast(nyala ? "Mode Uji menyala. Permainan memakai simpanan uji; kemajuan asli aman."
+            _app.Toast(nyala ? "Mode Uji menyala. Game memakai simpanan uji; kemajuan asli aman."
                              : "Mode Uji mati. Kemajuan asli dimuat kembali.",
                        nyala ? UITheme.Bad : UITheme.Good);
         }
@@ -142,6 +142,7 @@ namespace MiniBarHeroes
             AturProfil(_app, p);
             _app.Battle.SetProfile(p);
             _app.ApplySettings();
+            _app.TerapkanTema();
             _app.StartStage(p.currentDungeon, p.currentStage, (Difficulty)p.selectedDifficulty);
             Segarkan();
         }
@@ -226,6 +227,46 @@ namespace MiniBarHeroes
             Selesai(masuk, jumlah, GameDatabase.SealNames[(int)s]);
         }
 
+        // ── Easter egg GameDev (2026-12-02) ─────────────────────────
+        public static void BeriBatuGameDev()
+        {
+            if (!SiapUji()) return;
+            if (_app.Profile.batuGameDev)
+            {
+                _app.Toast(GameDatabase.SealNames[(int)SealStone.GameDev] + " sudah dimiliki.", UITheme.TextDim);
+                return;
+            }
+            _app.Battle.BeriBatuGameDev(Vector3.zero);
+            Segarkan();
+        }
+
+        public static void LawanMrRius()
+        {
+            if (!SiapUji()) return;
+            if (_app.Profile.mrRiusKalah)
+            {
+                _app.Toast(GameConfig.MrRiusNama + " sudah dikalahkan. Tekan ULANG RAHASIA dulu.", UITheme.Bad);
+                return;
+            }
+            if (!_app.Profile.batuGameDev) _app.Profile.BeriBatuGameDev();
+            _app.RequestSecretStage();
+        }
+
+        /// <summary>Menghapus Batu Segel GameDev, status Mr Rius, dan Tema Hijau dari simpanan uji.</summary>
+        public static void UlangRahasia()
+        {
+            if (!SiapUji()) return;
+            PlayerProfile p = _app.Profile;
+            for (int i = p.inventory.Count - 1; i >= 0; i--)
+                if (p.inventory[i].Permanen) p.inventory.RemoveAt(i);
+            p.batuGameDev = false;
+            p.mrRiusKalah = false;
+            p.settings.tema = GameConfig.TemaKlasik;
+            _app.TerapkanTema();
+            Segarkan();
+            _app.Toast("Easter egg GameDev dikembalikan ke awal.", UITheme.Good);
+        }
+
         public static void TambahPeti(ChestType c, int jumlah)
         {
             if (!SiapUji()) return;
@@ -299,7 +340,7 @@ namespace MiniBarHeroes
                         p.SetCleared((Difficulty)k, d, s);
             p.RefreshDifficultyUnlock();
             Segarkan();
-            _app.Toast("Seluruh tahap sampai tingkat " + UIManager.DifficultyName(sampai) + " ditandai tuntas.",
+            _app.Toast("Semua tahap sampai tingkat " + UIManager.DifficultyName(sampai) + " ditandai selesai.",
                        UITheme.Good);
         }
 

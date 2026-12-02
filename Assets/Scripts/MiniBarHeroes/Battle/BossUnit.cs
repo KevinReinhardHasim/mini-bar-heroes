@@ -46,6 +46,45 @@ namespace MiniBarHeroes
         /// <summary>Dipanggil arena ketika barisan pahlawan sudah tiba di hadapan bos.</summary>
         public void NotifyHeroesArrived() { _heroesArrived = true; }
 
+        /// <summary>Tepi badan Mr Rius, dihitung sebelum ia muncul.</summary>
+        public static float ReachAllowanceRius()
+        {
+            return BodyHalfWidthFor(SpriteFactory.BossRius(), GameConfig.BossWorldHeight);
+        }
+
+        /// <summary>
+        /// Mr Rius, bos rahasia easter egg GameDev (2026-12-02). Mekaniknya sama
+        /// dengan bos lain (serangan dasar dan Ledakan), dengan gambar boss_rius
+        /// dan atribut dari DamageMath.MrRiusStats.
+        /// </summary>
+        public static BossUnit SpawnRius(BattleManager battle, StatBlock stats, float ledakanDamage, float x)
+        {
+            GameObject go = new GameObject("Boss_MrRius");
+            go.transform.SetParent(battle.UnitRoot, false);
+            go.transform.position = new Vector3(x, 0f, 0f);
+
+            BossUnit b = go.AddComponent<BossUnit>();
+            b.IsHero   = false;
+            b.Dungeon  = GameConfig.DungeonCount;
+            b.BossName = GameConfig.MrRiusNama;
+            b.Stats    = stats;
+            b.Hp       = stats.MaxHp;
+            b.Range    = GameConfig.RangeBoss;
+            b._ledakanDamage = ledakanDamage;
+            b._cdLedakan     = GameConfig.BossLedakanCd;
+
+            b.BuildVisual(battle, SpriteFactory.BossRius(), 25,
+                          GameConfig.BossWorldHeight, 1.6f, UITheme.BarBoss, true, false);
+
+            Sprite[] attack = SpriteFactory.Frames(GameConfig.MrRiusArt, "attack");
+            b.SetFrames(new Sprite[0], attack);
+            b._ultimate = SpriteFactory.Frames(GameConfig.MrRiusArt, "ultimate");
+            if (b._ultimate.Length == 0) b._ultimate = attack;
+
+            b.State = BossState.Entrance;
+            return b;
+        }
+
         public static BossUnit Spawn(BattleManager battle, int dungeon, StatBlock stats,
                                      float ledakanDamage, float x)
         {

@@ -29,6 +29,12 @@ namespace MiniBarHeroes
         public bool       IsBossStage { get; private set; }
         public bool       IsRunning   { get; private set; }
 
+        /// <summary>
+        /// Tahap rahasia easter egg GameDev: melawan Mr Rius lewat Portal Rahasia
+        /// (2026-12-02). Kemajuan kampanye tidak ikut berubah.
+        /// </summary>
+        public bool       IsSecretStage { get; private set; }
+
         public int  QuotaTotal     { get; private set; }
         public int  KillsThisStage { get; private set; }
         public long GoldThisStage  { get; private set; }
@@ -55,6 +61,15 @@ namespace MiniBarHeroes
         public event Action OnDefeat;
         public event Action OnProfileChanged;
         public event Action OnInventoryFull;
+
+        /// <summary>Batu Segel GameDev baru saja jatuh (easter egg, 2026-12-02).</summary>
+        public event Action OnSecretSealFound;
+
+        /// <summary>Ikon koin di kotak Emas HUD, tujuan koin jatuhan musuh.</summary>
+        public RectTransform CoinTarget { get; set; }
+
+        /// <summary>Dipanggil dengan jumlah Emas ketika koin jatuhan tiba di HUD.</summary>
+        public Action<int> CoinArrived { get; set; }
 
         public IList<HeroUnit> HeroUnits { get { return _heroes; } }
 
@@ -118,12 +133,27 @@ namespace MiniBarHeroes
         // ============================================================
         public void StartStage(int dungeon, int stage, Difficulty diff)
         {
+            BeginStage(dungeon, stage, diff, false);
+        }
+
+        /// <summary>
+        /// Tahap rahasia Mr Rius (2026-12-02): satu bos tanpa musuh biasa,
+        /// berlatar Babak 3 tingkat Sulit.
+        /// </summary>
+        public void StartSecretStage()
+        {
+            BeginStage(GameConfig.DungeonCount, GameConfig.BossStageIndex, Difficulty.Hard, true);
+        }
+
+        void BeginStage(int dungeon, int stage, Difficulty diff, bool secret)
+        {
             Clear();
             ApplyGroundLine(dungeon);
 
             Dungeon     = Mathf.Clamp(dungeon, 1, GameConfig.DungeonCount);
             Stage       = Mathf.Clamp(stage, 1, GameConfig.StagesPerDungeon);
             Diff        = diff;
+            IsSecretStage = secret;
             IsBossStage = Stage == GameConfig.BossStageIndex;
 
             QuotaTotal      = GameConfig.EnemyQuota(Dungeon, Stage, Diff);
@@ -156,16 +186,18 @@ namespace MiniBarHeroes
             IsRunning = true;
         }
 
-        static readonly float[] Fractions = { 0.15f, 0.26f, 0.37f };
+        // Titik berdiri posisi 1, 2, dan 3 dalam unit dari tengah arena. Dulu
+        // dihitung sebagai pecahan lebar arena; sejak arena dipersempit menjadi
+        // 690 px (2026-11-06) jaraknya tetap supaya pahlawan tidak berdempetan.
+        static readonly float[] AnchorUnits = { 0.3f, -1.4f, -3.1f };
 
         // Geseran barisan untuk tahap bos, dihitung sekali saat tahap dimulai.
         float _formationShift;
 
         void SpawnHeroes()
         {
-            // Barisan pahlawan berdiri di bagian kiri-tengah arena; musuh datang
-            // dari kanan sehingga pertarungan berlangsung di tengah pita dan
-            // tidak tertutup chip HUD di sudut kiri arena.
+            // Barisan pahlawan berdiri di sekitar tengah arena; musuh datang
+            // dari kanan sehingga pertarungan berlangsung di tengah pita.
             _formationShift = 0f;
 
             if (IsBossStage)
@@ -177,8 +209,9 @@ namespace MiniBarHeroes
                 HeroClass fk     = (HeroClass)_profile.heroes[frontHero].heroClass;
                 float frontRange = GameDatabase.Hero(fk).Range;
 
-                _formationShift = (BossRestX - frontRange - BossUnit.ReachAllowanceFor(Dungeon))
-                                - BaseAnchor(0);
+                float reach = IsSecretStage ? BossUnit.ReachAllowanceRius()
+                                            : BossUnit.ReachAllowanceFor(Dungeon);
+                _formationShift = (BossRestX - frontRange - reach) - BaseAnchor(0);
             }
 
             for (int pos = 0; pos < GameConfig.HeroCount; pos++)
@@ -194,7 +227,7 @@ namespace MiniBarHeroes
 
         float BaseAnchor(int pos)
         {
-            return -HalfWidth * Fractions[Mathf.Clamp(pos, 0, Fractions.Length - 1)];
+            return AnchorUnits[Mathf.Clamp(pos, 0, AnchorUnits.Length - 1)];
         }
 
         /// <summary>Titik berdiri pahlawan pada posisi formasi tertentu.</summary>
@@ -245,6 +278,13 @@ namespace MiniBarHeroes
 
         void SpawnBoss()
         {
+            if (IsSecretStage)
+            {
+                Boss = BossUnit.SpawnRius(this, DamageMath.MrRiusStats(), GameConfig.MrRiusLedakan, BossSpawnX);
+                _enemies.Add(Boss);
+                return;
+            }
+
             StatBlock st = DamageMath.BossStats(Dungeon, Stage, Diff);
             Boss = BossUnit.Spawn(this, Dungeon, st, GameConfig.BossLedakanDamage, BossSpawnX);
             _enemies.Add(Boss);
@@ -409,7 +449,14 @@ namespace MiniBarHeroes
             WorldScrollSpeed = 0f;
             if (Arena != null) Arena.SetScrollSpeed(0f);
 
-            if (victory)
+            if (victory && IsSecretStage)
+            {
+                // Mr Rius tidak termasuk kampanye: tahap 3-10 tidak ikut ditandai selesai.
+                _profile.mrRiusKalah = true;
+                SaveSystem.Save(_profile);
+                if (OnStageCleared != null) OnStageCleared();
+            }
+            else if (victory)
             {
                 _profile.SetCleared(Diff, Dungeon, Stage);
                 _profile.RefreshDifficultyUnlock();
@@ -428,12 +475,39 @@ namespace MiniBarHeroes
         // ============================================================
         public void OnHeroDied(HeroUnit h) { /* diperiksa pada Update */ }
 
+        /// <summary>
+        /// Memberikan Batu Segel GameDev (easter egg, 2026-12-02). Batunya
+        /// langsung masuk Tas walau Tas penuh, lalu GameApp membuka jendela
+        /// Temuan Rahasia.
+        /// </summary>
+        public void BeriBatuGameDev(Vector3 pos)
+        {
+            if (_profile.batuGameDev) return;
+            _profile.BeriBatuGameDev();
+            ShowFloatingText(pos + new Vector3(0f, 0.5f, 0f), "BATU RAHASIA!", new Color(0.55f, 1f, 0.7f), true);
+            AudioManager.PlayChest();
+            SaveSystem.Save(_profile);
+            if (OnSecretSealFound != null) OnSecretSealFound();
+        }
+
         public void OnEnemyKilled(Unit enemy, bool isBoss)
         {
             KillsThisStage++;
 
             int drop = GameConfig.DifficultyDrop[(int)Diff];
-            GrantReward(drop, drop, enemy.LastAttacker as HeroUnit);
+            HeroUnit killer = enemy.LastAttacker as HeroUnit;
+            GrantReward(drop, drop, killer);
+            SpawnRewardDrops(enemy.transform.position, drop, killer);
+
+            // Easter egg GameDev: Batu Segel GameDev hanya jatuh di tahap 3-3
+            // Sulit, sekali seumur simpanan, dengan peluang 1/10 Batu Segel biasa.
+            if (!IsSecretStage && !isBoss && !_profile.batuGameDev &&
+                Dungeon == GameConfig.RahasiaBabak && Stage == GameConfig.RahasiaTahap &&
+                Diff == GameConfig.RahasiaKesulitan &&
+                UnityEngine.Random.value < GameConfig.PeluangBatuGameDev)
+            {
+                BeriBatuGameDev(enemy.transform.position);
+            }
 
             ItemInstance chest = LootSystem.RollChestDrop(isBoss);
             if (chest != null)
@@ -727,6 +801,82 @@ namespace MiniBarHeroes
             f.EndScale   = 1.7f;
             f.Duration   = 1.0f;
             f.Rise       = 0.8f;
+        }
+
+        // Ukuran jatuhan di arena, dalam piksel layar seperti ukuran unit.
+        const float OrbPixelSize  = 14f;
+        const float CoinPixelSize = 16f;
+
+        /// <summary>
+        /// Jatuhan hadiah saat musuh kalah: satu bola Pengalaman untuk setiap
+        /// pahlawan yang masih hidup (karena hanya mereka yang menerima
+        /// Pengalaman) dan satu koin Emas yang terbang ke kotak Emas di HUD.
+        /// </summary>
+        void SpawnRewardDrops(Vector3 pos, int amount, HeroUnit killer)
+        {
+            if (EffectRoot == null) return;
+            float floor = pos.y;
+
+            for (int i = 0; i < _heroes.Count; i++)
+            {
+                HeroUnit h = _heroes[i];
+                if (h == null || h.IsDead) continue;
+
+                bool own = h == killer;
+                Vector3 fallback = h.BodyCenter;
+                LootFly orb = SpawnLoot("BolaPengalaman", SpriteFactory.ExpIcon(), OrbPixelSize, pos, floor);
+                orb.Goal = delegate
+                {
+                    if (h != null) fallback = h.BodyCenter;
+                    return fallback;
+                };
+                if (own)
+                    orb.OnArrive = delegate
+                    {
+                        if (h != null && !h.IsDead)
+                            ShowFloatingText(h.transform.position, "+" + UIKit.FormatNumber(amount) + " Pengalaman",
+                                             UITheme.Info, false);
+                    };
+            }
+
+            LootFly coin = SpawnLoot("KoinEmas", SpriteFactory.CoinIcon(), CoinPixelSize, pos, floor);
+            Vector3 coinGoal = new Vector3(-HalfWidth, TopY, 0f);
+            coin.Goal = delegate
+            {
+                if (CoinTarget != null && Cam != null)
+                {
+                    Canvas canvas = CoinTarget.GetComponentInParent<Canvas>();
+                    Camera uiCam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                                 ? canvas.worldCamera : null;
+                    Vector2 sp = RectTransformUtility.WorldToScreenPoint(
+                                     uiCam, CoinTarget.TransformPoint(CoinTarget.rect.center));
+                    coinGoal = Cam.ScreenToWorldPoint(new Vector3(sp.x, sp.y, 0f));
+                    coinGoal.z = 0f;
+                }
+                return coinGoal;
+            };
+            coin.OnArrive = delegate { if (CoinArrived != null) CoinArrived(amount); };
+        }
+
+        LootFly SpawnLoot(string name, Sprite sprite, float pixelSize, Vector3 pos, float floor)
+        {
+            GameObject go = new GameObject(name);
+            go.transform.SetParent(EffectRoot, false);
+            go.transform.position = new Vector3(pos.x, pos.y + 0.5f, 0f);
+
+            SpriteRenderer sr = go.AddComponent<SpriteRenderer>();
+            sr.sprite = sprite;
+            sr.sortingOrder = 56;
+            float world = pixelSize / GameConfig.PixelsPerUnit;
+            go.transform.localScale = Vector3.one * (world / Mathf.Max(0.01f, sprite.bounds.size.y));
+
+            LootFly f = go.AddComponent<LootFly>();
+            f.Renderer = sr;
+            f.Battle   = this;
+            // Titik tengah gambar berada di tengah, jadi lantainya dinaikkan setengah tinggi.
+            f.Launch(new Vector3(UnityEngine.Random.Range(-1.6f, 1.6f), UnityEngine.Random.Range(4.5f, 6f), 0f),
+                     floor + world * 0.5f + UnityEngine.Random.Range(-0.08f, 0.04f));
+            return f;
         }
     }
 

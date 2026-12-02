@@ -71,6 +71,19 @@ namespace MiniBarHeroes
         /// HP dan Serangannya dibaca langsung dari tabel, tidak lagi dihitung
         /// dari pengali tingkat kesulitan.
         /// </summary>
+        /// <summary>
+        /// Atribut Mr Rius, bos rahasia easter egg GameDev (2026-12-02): Nyawa dan
+        /// Serangan bos Babak 3 tingkat Sulit dikali GameConfig.MrRiusPengaliNyawa
+        /// dan GameConfig.MrRiusPengaliSerangan (keduanya 2x).
+        /// </summary>
+        public static StatBlock MrRiusStats()
+        {
+            StatBlock sb = BossStats(GameConfig.DungeonCount, GameConfig.BossStageIndex, Difficulty.Hard);
+            sb.MaxHp  *= GameConfig.MrRiusPengaliNyawa;
+            sb.Attack *= GameConfig.MrRiusPengaliSerangan;
+            return sb;
+        }
+
         public static StatBlock BossStats(int dungeon, int stage, Difficulty diff)
         {
             int d = Mathf.Clamp((int)diff, 0, 2);

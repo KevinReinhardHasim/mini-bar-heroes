@@ -1,3 +1,4 @@
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.Events;
 using UnityEngine.UI;
@@ -62,6 +63,61 @@ namespace MiniBarHeroes
             return Place((RectTransform)c.transform,
                          new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(0f, 1f),
                          new Vector2(x, -y), new Vector2(w, h));
+        }
+
+        /// <summary>
+        /// Memindahkan elemen kiri-atas ke letak barunya. Objek dari scene hanya
+        /// ikut dipindah bila letaknya masih persis susunan lama dari kode
+        /// (<paramref name="old"/>), sehingga hasil geser tangan di Editor tetap
+        /// dihormati.
+        /// </summary>
+        public static RectTransform MoveTopLeft(Component c, Rect old, float x, float y, float w, float h)
+        {
+            RectTransform rt = (RectTransform)c.transform;
+            if (SceneTree.FromScene(rt))
+            {
+                bool untouched = rt.anchorMin == new Vector2(0f, 1f) && rt.anchorMax == new Vector2(0f, 1f) &&
+                                 (rt.anchoredPosition - new Vector2(old.x, -old.y)).sqrMagnitude < 0.01f &&
+                                 (rt.sizeDelta - old.size).sqrMagnitude < 0.01f;
+                if (!untouched) return rt;
+            }
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, -y);
+            rt.sizeDelta = new Vector2(w, h);
+            return rt;
+        }
+
+        /// <summary>
+        /// Memindahkan elemen kanan-atas ke letak barunya, dengan aturan yang
+        /// sama seperti <see cref="MoveTopLeft"/>.
+        /// </summary>
+        public static RectTransform MoveTopRight(Component c, Rect old, float x, float y, float w, float h)
+        {
+            return MovePlace((RectTransform)c.transform,
+                             new Vector2(1f, 1f), new Vector2(-old.x, -old.y), old.size,
+                             new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(-x, -y), new Vector2(w, h));
+        }
+
+        /// <summary>
+        /// Memindahkan elemen dari satu jangkar ke jangkar lain. Objek dari scene
+        /// hanya ikut dipindah bila jangkar, letak, dan ukurannya masih persis
+        /// susunan lama dari kode, sehingga hasil geser tangan tetap dihormati.
+        /// </summary>
+        public static RectTransform MovePlace(RectTransform rt, Vector2 oldAnchor, Vector2 oldPos, Vector2 oldSize,
+                                              Vector2 anchor, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            if (SceneTree.FromScene(rt))
+            {
+                bool untouched = rt.anchorMin == oldAnchor && rt.anchorMax == oldAnchor &&
+                                 (rt.anchoredPosition - oldPos).sqrMagnitude < 0.01f &&
+                                 (rt.sizeDelta - oldSize).sqrMagnitude < 0.01f;
+                if (!untouched) return rt;
+            }
+            rt.anchorMin = rt.anchorMax = anchor;
+            rt.pivot = pivot;
+            rt.anchoredPosition = pos;
+            rt.sizeDelta = size;
+            return rt;
         }
 
         /// <summary>Elemen melebar mengikuti induk, ditempel dari atas.</summary>
@@ -385,6 +441,31 @@ namespace MiniBarHeroes
         // ============================================================
         //  Bilah kemajuan
         // ============================================================
+        /// <summary>
+        /// Ikon koin Emas yang menempel tepat di depan tulisan rata kanan.
+        /// Ikon menjadi anak tulisan itu, jadi ikut berpindah bila tulisannya
+        /// digeser di Editor; jaraknya disesuaikan <see cref="FollowText"/>.
+        /// </summary>
+        public static Image CoinBeforeText(Text t)
+        {
+            Image coin = NewImage(t.transform, "IkonEmas", SpriteFactory.CoinIcon(), Color.white);
+            float s = t.fontSize + 3f;
+            Place(coin.rectTransform, new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                  Vector2.zero, new Vector2(s, s));
+            coin.preserveAspect = true;
+            coin.raycastTarget = false;
+            return coin;
+        }
+
+        /// <summary>Menggeser ikon koin ke depan tulisan rata kanan setelah isinya berubah.</summary>
+        public static void FollowText(Image coin, Text t)
+        {
+            if (coin == null || t == null) return;
+            float w = Mathf.Min(t.preferredWidth, t.rectTransform.rect.width);
+            coin.rectTransform.anchoredPosition = new Vector2(-(w + 3f), 0f);
+            coin.enabled = t.text.Length > 0;
+        }
+
         public static Image ProgressBar(Transform parent, Color fill)
         {
             Image track = NewImage(parent, "Bar", UISpriteFactory.BarTrack(), Color.white);
@@ -553,6 +634,7 @@ namespace MiniBarHeroes
             icon.preserveAspect = true;
             icon.raycastTarget  = false;
             if (item == null) icon.color = new Color(1f, 1f, 1f, 0.16f);
+            OwnerBadge(frame.transform, item);
 
             // Jumlah tumpukan ditulis kecil di sudut kanan bawah kotak.
             if (item != null && item.count > 1)
@@ -598,6 +680,35 @@ namespace MiniBarHeroes
             rt.offsetMax = new Vector2(-right, -top);
         }
 
+        /// <summary>
+        /// Potret mini pemilik di sudut kiri atas kotak senjata. Senjata hanya
+        /// dapat dipakai satu pahlawan, sedangkan perlengkapan lain bebas
+        /// dipakai siapa saja sehingga tidak diberi tanda. size adalah bagian
+        /// lebar kotak yang ditempati potret.
+        /// </summary>
+        public static void OwnerBadge(Transform frame, ItemInstance item, float size = 0.44f)
+        {
+            if (frame == null || item == null || item.Kind != ItemKind.Equipment || !item.classBound) return;
+
+            Image back = NewImage(frame, "Pemilik", UISpriteFactory.Solid(), new Color(0.08f, 0.06f, 0.05f, 0.92f));
+            RectTransform rt = back.rectTransform;
+            rt.anchorMin = new Vector2(0f, 1f - size);
+            rt.anchorMax = new Vector2(size, 1f);
+            rt.offsetMin = new Vector2(1f, 0f);
+            rt.offsetMax = new Vector2(0f, -1f);
+            back.raycastTarget = false;
+
+            Image face = NewImage(back.transform, "Potret", SpriteFactory.Portrait(item.Klass), Color.white);
+            face.type = Image.Type.Simple;
+            face.preserveAspect = true;
+            face.raycastTarget = false;
+            RectTransform fr = face.rectTransform;
+            fr.anchorMin = Vector2.zero;
+            fr.anchorMax = Vector2.one;
+            fr.offsetMin = new Vector2(1f, 1f);
+            fr.offsetMax = new Vector2(-1f, -1f);
+        }
+
         public static Sprite IconSprite(ItemInstance item)
         {
             if (item == null) return UISpriteFactory.Solid();
@@ -614,7 +725,33 @@ namespace MiniBarHeroes
 
         public static string FormatNumber(long v)
         {
-            return v.ToString("#,0");
+            return v.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', '.');
+        }
+
+        /// <summary>
+        /// Jumlah Emas yang diringkas bila sudah banyak (2026-11-07): mulai 1 juta
+        /// ditulis "1,3 jt", mulai 1 miliar "2,1 M". Satu angka desimal, dibulatkan
+        /// ke bawah supaya tidak terlihat lebih banyak daripada aslinya. Di bawah
+        /// 1 juta ditulis lengkap. Biaya dan hadiah tetap memakai FormatNumber.
+        /// </summary>
+        public static string FormatGold(long v)
+        {
+            if (v >= 1000000000L) return Ringkas(v, 1000000000L) + " M";
+            if (v >= 1000000L)    return Ringkas(v, 1000000L) + " jt";
+            return FormatNumber(v);
+        }
+
+        static string Ringkas(long v, long satuan)
+        {
+            long persepuluh = v / (satuan / 10);
+            long utuh = persepuluh / 10, desimal = persepuluh % 10;
+            return FormatNumber(utuh) + (desimal > 0 ? "," + desimal : "");
+        }
+
+        /// <summary>Angka pecahan cara Indonesia, misalnya 1,5.</summary>
+        public static string FormatDecimal(float v)
+        {
+            return v.ToString("0.#", CultureInfo.InvariantCulture).Replace('.', ',');
         }
     }
 }

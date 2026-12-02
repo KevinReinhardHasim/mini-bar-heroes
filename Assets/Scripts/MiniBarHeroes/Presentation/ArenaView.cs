@@ -46,14 +46,16 @@ namespace MiniBarHeroes
         /// Tinggi garis pijak karakter dari tepi bawah arena, dalam piksel.
         ///
         /// Bila dungeon memiliki aset lantai sendiri, karakter berpijak tepat di
-        /// tepi atas lantai tersebut. Bila hanya ada panorama, garis pijaknya
-        /// mengikuti garis tanah yang sudah tergambar pada panorama.
+        /// tepi atas lantai tersebut. Pita lantainya setinggi chip HUD yang
+        /// berada di atasnya (GameConfig.GroundBandPx), sehingga gambar lantai
+        /// dipadatkan sedikit. Bila hanya ada panorama, garis pijaknya mengikuti
+        /// garis tanah yang sudah tergambar pada panorama.
         /// </summary>
         public static float GroundPixelsFor(int dungeon)
         {
             Sprite floor = SpriteFactory.FloorAsset(dungeon);
             if (floor != null)
-                return Mathf.Clamp(floor.rect.height, 8f, GameConfig.MaxGroundOffsetPx);
+                return GameConfig.GroundBandPx;
 
             if (SpriteFactory.Background(dungeon) != null)
                 return GameConfig.BackgroundGroundFraction * GameConfig.ArenaHeightPx;

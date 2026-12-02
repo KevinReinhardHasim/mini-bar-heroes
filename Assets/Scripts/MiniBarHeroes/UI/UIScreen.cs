@@ -48,12 +48,14 @@ namespace MiniBarHeroes
             switch (id)
             {
                 case ScreenId.Status:
+                case ScreenId.Ensiklopedia:
                 case ScreenId.Penguji:      // [Penguji]
                     return -1;
                 case ScreenId.Portal:
                 case ScreenId.Cube:
                 case ScreenId.Settings:
                 case ScreenId.About:
+                case ScreenId.DiBalikDesain:
                     return 1;
                 default:
                     return 0;
@@ -63,38 +65,78 @@ namespace MiniBarHeroes
         public int Slot { get { return SlotOf(Id); } }
 
         /// <summary>
-        /// Jarak tepi kanan jendela dari tepi kanan kanvas. Jendela kanan rata
-        /// dengan tombol Tutup, lalu jendela tengah dan kiri berderet di sebelahnya.
+        /// Tepi kiri jendela dari tepi kiri kanvas, dalam satuan rancangan.
+        /// Diisi UIManager.SusunJendela: jendela tengah selalu di tengah arena,
+        /// dan jendela samping di sisi yang masih cukup ruang.
         /// </summary>
-        public static float SlotRightOffset(int slot)
+        public float LeftX;
+
+        /// <summary>
+        /// Letak tepi kiri jendela tengah, jendela kiri (Status), dan jendela kanan
+        /// (Portal, Kubus, Pengaturan, Tentang) pada kanvas selebar canvasW, untuk
+        /// arena yang tengahnya di arenaCenter (2026-11-07).
+        ///
+        /// Jendela tengah selalu tepat di tengah arena, kecuali harus digeser
+        /// supaya tidak keluar kanvas. Jendela samping menempel di sisinya
+        /// masing-masing; bila sisi itu tidak cukup ruang, jendela pindah ke sisi
+        /// lain. Bila keduanya terbuka dan hanya satu sisi yang cukup untuk dua
+        /// jendela, keduanya berderet di sisi itu dengan jendela pemilik sisi
+        /// tersebut menempel ke jendela tengah. Bila tidak ada sisi yang cukup untuk
+        /// dua jendela (kanvas sempit), ketiganya berderet dan jendela tengah
+        /// digeser secukupnya supaya semuanya tetap di dalam kanvas.
+        /// </summary>
+        public static void SusunX(float canvasW, float arenaCenter, bool kiriBuka, bool kananBuka,
+                                  out float tengah, out float kiri, out float kanan)
         {
-            return GameConfig.MenuRightGapPx + (1 - slot) * (GameConfig.MenuWidthPx + WindowGap);
+            float w = GameConfig.MenuWidthPx, m = GameConfig.MenuRightGapPx, step = w + WindowGap;
+            tengah = Mathf.Clamp(arenaCenter - w * 0.5f, m, Mathf.Max(m, canvasW - m - w));
+
+            float ruangKiri  = tengah - m;
+            float ruangKanan = canvasW - m - (tengah + w);
+            bool kiriMuat  = ruangKiri  >= step, kananMuat  = ruangKanan >= step;
+
+            kiri  = tengah - step;
+            kanan = tengah + step;
+            if (kiriBuka && kananBuka)
+            {
+                if (kiriMuat && kananMuat) return;
+                if (ruangKiri >= 2f * step)  { kanan = tengah - 2f * step; return; }
+                if (ruangKanan >= 2f * step) { kiri  = tengah + 2f * step; return; }
+                tengah = Mathf.Clamp(tengah, m + step, Mathf.Max(m + step, canvasW - m - w - step));
+                kiri   = tengah - step;
+                kanan  = tengah + step;
+                return;
+            }
+            if (!kiriMuat && kananMuat) kiri = tengah + step;
+            if (!kananMuat && kiriMuat) kanan = tengah - step;
         }
 
         /// <summary>Menu yang muncul pada baris navigasi bawah setiap jendela.</summary>
+        // Lambang Ensiklopedia (buku) ditambahkan 2026-12-02 sebelum Pengaturan.
         static readonly ScreenId[] NavTargets =
         {
             ScreenId.Loadout, ScreenId.Status, ScreenId.Portal,
-            ScreenId.Cube,    ScreenId.Settings
+            ScreenId.Cube,    ScreenId.Ensiklopedia, ScreenId.Settings
         };
 
         static readonly string[] NavCaptions =
         {
-            "Pahlawan", "Status", "Portal", "Kubus", "Pengaturan"
+            "Pahlawan", "Status", "Portal", "Kubus", "Ensiklopedia", "Pengaturan"
         };
 
         static readonly UiIcon[] NavIcons =
         {
-            UiIcon.Pahlawan, UiIcon.Status, UiIcon.Portal, UiIcon.Kubus, UiIcon.Pengaturan
+            UiIcon.Pahlawan, UiIcon.Status, UiIcon.Portal, UiIcon.Kubus, UiIcon.Buku, UiIcon.Pengaturan
         };
 
         static readonly string[] NavInfo =
         {
             "Pahlawan, perlengkapan, tas, dan formasi.",
             "Rincian status dan kemampuan tiap pahlawan.",
-            "Peta babak, pemilihan tahap, dan tingkat kesulitan.",
-            "Penggabungan, peleburan, penyematan, dan pelepasan Batu Magis.",
-            "Suara, perilaku jendela, dan data simpanan."
+            "Pilih babak, tahap, dan tingkat kesulitan.",
+            "Gabung barang, jual barang, serta pasang dan lepas Batu Magis.",
+            "Koleksi Batu Magis serta kisah pahlawan, babak, dan tokoh.",
+            "Suara, jendela, dan data simpanan."
         };
 
         /// <summary>
@@ -227,15 +269,29 @@ namespace MiniBarHeroes
                                                 if (target == ScreenId.Loadout) App.OpenScreen(target);
                                                 else                            App.ToggleScreen(target);
                                             });
-                UIKit.BottomLeft(b, BodySide + i * (NavSize + spacing), 9f, NavSize, NavSize);
+                PaksaBawahKiri(b, BodySide + i * (NavSize + spacing), 9f, NavSize, NavSize);
                 _navButtons[i] = b;
             }
 
             Button tutup = UIKit.IconButton(panel, "Tutup", SpriteFactory.Ui(UiIcon.Tutup),
                                             "Tutup", "Menutup jendela ini dan kembali ke arena.",
                                             delegate { App.CloseScreen(); });
-            UIKit.BottomLeft(tutup, BodySide + NavTargets.Length * (NavSize + spacing), 9f,
-                             NavSize, NavSize);
+            PaksaBawahKiri(tutup, BodySide + NavTargets.Length * (NavSize + spacing), 9f,
+                           NavSize, NavSize);
+        }
+
+        /// <summary>
+        /// Menempatkan lambang menu di kiri-bawah, termasuk lambang yang sudah
+        /// tersimpan di scene. Sejak lambang Ensiklopedia ditambahkan
+        /// (2026-12-02) jarak antarlambang berubah, jadi letak lama di scene
+        /// tidak lagi berlaku.
+        /// </summary>
+        static void PaksaBawahKiri(Component c, float x, float y, float w, float h)
+        {
+            RectTransform rt = (RectTransform)c.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = Vector2.zero;
+            rt.anchoredPosition = new Vector2(x, y);
+            rt.sizeDelta = new Vector2(w, h);
         }
 
         /// <summary>Menandai lambang menu yang jendelanya sedang terbuka.</summary>
@@ -246,7 +302,8 @@ namespace MiniBarHeroes
             {
                 ScreenId t = NavTargets[i];
                 bool open = t == Id || App.UI.IsScreenVisible(t) ||
-                            (t == ScreenId.Settings && App.UI.IsScreenVisible(ScreenId.About));
+                            (t == ScreenId.Settings && (App.UI.IsScreenVisible(ScreenId.About) ||
+                                                        App.UI.IsScreenVisible(ScreenId.DiBalikDesain)));
                 UIKit.SetIconActive(_navButtons[i], open);
             }
         }
@@ -263,10 +320,10 @@ namespace MiniBarHeroes
             bool bawah = App != null && App.UI != null && App.UI.MenusBelow;
             float sisi = bawah ? 1f : 0f;
 
-            Root.anchorMin = new Vector2(1f, sisi);
-            Root.anchorMax = new Vector2(1f, sisi);
-            Root.pivot     = new Vector2(1f, sisi);
-            Root.anchoredPosition = new Vector2(-SlotRightOffset(SlotOf(Id)),
+            Root.anchorMin = new Vector2(0f, sisi);
+            Root.anchorMax = new Vector2(0f, sisi);
+            Root.pivot     = new Vector2(0f, sisi);
+            Root.anchoredPosition = new Vector2(LeftX,
                                                 bawah ? -GameConfig.ArenaHeightPx : GameConfig.ArenaHeightPx);
             Root.sizeDelta = new Vector2(GameConfig.MenuWidthPx, PanelHeight);
         }

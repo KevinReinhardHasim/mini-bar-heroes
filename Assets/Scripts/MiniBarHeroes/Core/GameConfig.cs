@@ -16,7 +16,7 @@ namespace MiniBarHeroes
         public const string GameTitle   = "Mini Bar Heroes";
         public const string GameVersion = "1.1";
         public const string Author      = "Kevin Reinhard Hasim (NPM 535230132)";
-        public const string ArtBy       = "Kevin Tanudjaja (NIM 625230008) - DKV";
+        public const string ArtBy       = "Kevin Tanudjaja (NPM 625230008) - DKV";
         public const string Advisor1    = "Darius Andana Haris, S.Kom., M.TI.";
         public const string Advisor2    = "Ir. Jeanny Pragantha, M.Eng.";
         public const string Institution = "Program Studi Teknik Informatika\nFakultas Teknologi Informasi\nUniversitas Tarumanagara";
@@ -26,11 +26,17 @@ namespace MiniBarHeroes
         //
         //  Acuan Taskbar Heroes (Gambar 2.2 dokumen): jendela selebar
         //  613 px dengan arena setinggi kurang lebih 110 px, memanjang ke
-        //  atas ketika panel menu dibuka. Mini Bar Heroes memakai lebar dua
-        //  kali lipat karena menampilkan tiga pahlawan sekaligus.
+        //  atas ketika panel menu dibuka.
+        //
+        //  Sejak 2026-11-06 arena hanya selebar 690 px (pilihan pemilik), tetapi
+        //  jendela tetap 1220 px karena tiga jendela menu berderet di atasnya.
+        //  Letak arena di dalam jendela bergeser sesuai posisinya di layar (lihat
+        //  TaskbarOverlay.ArenaOffsetPx). Pasir setinggi chip HUD, dan chip HUD
+        //  berada di atas pasir.
         // ============================================================
-        public const int ArenaWidthPx  = 1220;
-        public const int ArenaHeightPx = 180;
+        public const int WindowWidthPx = 1220;
+        public const int ArenaWidthPx  = 690;
+        public const int ArenaHeightPx = 174;
         public const int PanelHeightPx = 600;
 
         /// <summary>Tinggi total jendela: pita arena + ruang panel menu di atasnya.</summary>
@@ -54,16 +60,23 @@ namespace MiniBarHeroes
         // ============================================================
         //  Skala tampilan (Pengaturan > Umum)
         //
-        //  Seluruh ukuran di atas adalah ukuran 2x. Skala 1x adalah
-        //  setengahnya, mendekati ukuran Taskbar Heroes; skala 1,5x kira-kira
-        //  setengah lebar layar 1920. Arena, karakter, HUD, dan semua jendela
-        //  menu ikut mengecil atau membesar dengan faktor yang sama.
+        //  Seluruh ukuran di atas adalah ukuran 2x. Sejak 2026-11-06 skala 1x
+        //  diperbesar dari 0,5 menjadi 0,7 dan 1,5x dari 0,75 menjadi 0,85,
+        //  supaya tulisan tetap jelas; 1,5x masih muat di layar 1366 x 768.
+        //  Arena, karakter, HUD, dan semua jendela menu ikut mengecil atau
+        //  membesar dengan faktor yang sama.
         // ============================================================
         public static readonly string[] DisplayScaleNames   = { "1x", "1,5x", "2x" };
-        public static readonly float[]  DisplayScaleFactors = { 0.5f, 0.75f, 1f };
+        public static readonly float[]  DisplayScaleFactors = { 0.7f, 0.85f, 1f };
 
-        /// <summary>Skala untuk permainan baru dan data simpanan lama.</summary>
-        public const int DefaultDisplayScale = 0;
+        /// <summary>
+        /// Skala untuk permainan baru: 1,5x. Simpanan lama tetap memakai pilihan
+        /// pemainnya; tanpa isian skala sama sekali, ikut 1,5x.
+        /// </summary>
+        public const int DefaultDisplayScale = 1;
+
+        /// <summary>Faktor skala sebelum 2026-11-06, untuk membaca posisi jendela pada simpanan lama.</summary>
+        public static readonly float[] LegacyScaleFactors = { 0.5f, 0.75f, 1f };
 
         public static int ClampDisplayScale(int index)
         {
@@ -74,8 +87,14 @@ namespace MiniBarHeroes
         public static Vector2Int WindowSizeForScale(int index)
         {
             float f = DisplayScaleFactors[ClampDisplayScale(index)];
-            return new Vector2Int(Mathf.RoundToInt(ArenaWidthPx * f),
+            return new Vector2Int(Mathf.RoundToInt(WindowWidthPx * f),
                                   Mathf.RoundToInt(WindowHeightPx * f));
+        }
+
+        /// <summary>Lebar pita arena dalam piksel pada skala tertentu.</summary>
+        public static int ArenaWidthForScale(int index)
+        {
+            return Mathf.RoundToInt(ArenaWidthPx * DisplayScaleFactors[ClampDisplayScale(index)]);
         }
 
         /// <summary>Tinggi pita arena dalam piksel pada skala tertentu.</summary>
@@ -116,19 +135,27 @@ namespace MiniBarHeroes
         public const float EnemyPixelHeight = 70f;
         public const float BossPixelHeight  = 88f;
 
-        /// <summary>Tinggi pita HUD di bagian atas arena.</summary>
+        /// <summary>Tinggi chip HUD (tahap, Emas, tombol Pilihan).</summary>
         public const float HudStripHeight = 38f;
 
-        /// <summary>Jarak chip HUD dari tepi atas arena.</summary>
+        /// <summary>Jarak chip HUD dari tepi pita pasir, juga jarak chip atas dari tepi atas arena.</summary>
         public const float HudStripTopPad = 4f;
+
+        /// <summary>
+        /// Tinggi pita pasir: chip HUD beserta jarak atas-bawahnya. Chip tahap,
+        /// Emas, dan tombol Pilihan berada di atas pasir ini (2026-11-06).
+        /// </summary>
+        public const float GroundBandPx = HudStripHeight + 2f * HudStripTopPad;
+
+        /// <summary>Jarak tepi atas chip HUD di pasir dari tepi atas arena.</summary>
+        public const float HudSandY = ArenaHeightPx - GroundBandPx + HudStripTopPad;
 
         /// <summary>
         /// Jarak garis tanah dari tepi bawah arena, dalam piksel. Nilai ini
         /// adalah bawaan; bila sebuah dungeon memiliki aset lantai sendiri,
-        /// garis tanah mengikuti tinggi lantai tersebut.
+        /// garis tanah berada di tepi atas pita pasir (GroundBandPx).
         /// </summary>
         public const float GroundOffsetPx    = 20f;
-        public const float MaxGroundOffsetPx = 64f;
 
         // ============================================================
         //  Latar belakang arena
@@ -352,13 +379,17 @@ namespace MiniBarHeroes
         public const float ChestDropChanceRegular = 0.35f;
         public const float ChestDropChanceBoss    = 1.00f;
 
-        public static readonly float[] ChestRarityBiasa = { 0.55f, 0.30f, 0.10f, 0.04f, 0.01f };
-        public static readonly float[] ChestRarityBos   = { 0.35f, 0.30f, 0.20f, 0.10f, 0.05f };
+        //  Diturunkan lagi pada 2026-10-29 (Legenda 0,01%), lalu ditetapkan
+        //  pemilik pada 2026-10-30: rata-rata satu barang Legenda tiap 1000
+        //  Peti Harta Biasa, sehingga Legenda 0,1% dan Mistis 1,9%.
+        public static readonly float[] ChestRarityBiasa = { 0.70f, 0.22f, 0.06f, 0.019f, 0.001f };
+        public static readonly float[] ChestRarityBos   = { 0.45f, 0.30f, 0.17f, 0.07f, 0.01f };
 
         /// <summary>
         /// Peluang jenis isi satu Peti Harta: perlengkapan, Batu Magis, dan
         /// Batu Segel. Batu Segel tidak ikut undian kelangkaan, jadi bagiannya
-        /// dibuat kecil.
+        /// dibuat kecil. Peti yang keluar Legenda tidak pernah berisi Batu
+        /// Segel (lihat LootSystem.OpenChest).
         /// </summary>
         public static readonly float[] ChestContentWeights = { 0.45f, 0.45f, 0.10f };
 
@@ -370,16 +401,19 @@ namespace MiniBarHeroes
         /// <summary>
         /// Peluang keberhasilan Synthesis menurut tingkat rarity bahan.
         /// Enam item sejenis (semua equipment, atau semua gem) bertingkat sama
-        /// digabung menjadi satu item acak satu tingkat lebih tinggi dengan
-        /// peluang 60% pada setiap tingkat (Tabel 3.26). Slot equipment boleh
-        /// dicampur, tetapi equipment tidak dapat digabung bersama gem.
+        /// digabung menjadi satu item acak satu tingkat lebih tinggi. Peluangnya
+        /// makin kecil untuk tingkat tinggi (2026-10-29, permintaan pemilik),
+        /// karena Penggabungan menjadi jalan utama memperoleh Legenda setelah
+        /// peluang Legenda di peti diturunkan. Slot equipment boleh dicampur,
+        /// tetapi equipment tidak dapat digabung bersama gem. Mistis ke
+        /// Legenda diturunkan lagi menjadi 5% pada 2026-10-30.
         /// </summary>
         public static readonly float[] SynthesisChanceByTier =
         {
             0.60f,   // Umum   -> Langka
-            0.60f,   // Langka -> Unik
-            0.60f,   // Unik   -> Mistis
-            0.60f,   // Mistis -> Legenda
+            0.50f,   // Langka -> Unik
+            0.35f,   // Unik   -> Mistis
+            0.05f,   // Mistis -> Legenda
             0.00f    // Legenda sudah maksimum
         };
 
@@ -457,6 +491,90 @@ namespace MiniBarHeroes
         //  tidak ikut hilang (Tabel 3.1).
         // ============================================================
         public const bool ConsumeSealOnClear = true;
+
+        // ============================================================
+        //  Easter egg GameDev: Batu Segel GameDev dan Mr Rius (2026-12-02)
+        //
+        //  Ketentuan pemilik game:
+        //  - Batu Segel GameDev hanya jatuh di tahap 3-3 tingkat Sulit, dengan
+        //    peluang 1/10 dari peluang Batu Segel biasa. Batu Segel biasa jatuh
+        //    lewat Peti Harta: 35% peti x 10% isi Batu Segel = 3,5% per musuh,
+        //    jadi Batu Segel GameDev 0,35% per musuh yang dikalahkan.
+        //  - Batunya permanen: tidak bisa dijual, tidak hilang saat dipakai, dan
+        //    hanya didapat sekali.
+        //  - Mr Rius dua kali lebih kuat daripada bos Babak 3 tingkat Sulit.
+        //  - Mr Rius hanya bisa dikalahkan sekali; bila kalah, pemain boleh masuk
+        //    lagi. Hadiah kemenangannya hanya Tema Hijau GameDev untuk seluruh
+        //    panel menu, dan Batu Segel GameDev yang tetap disimpan sebagai bagian
+        //    hadiah. Penjelasan easter egg pada batunya baru bisa dibaca setelah
+        //    menang; sebelumnya batu tampil seperti Batu Segel biasa.
+        // ============================================================
+        public const int        RahasiaBabak     = 3;
+        public const int        RahasiaTahap     = 3;
+        public const Difficulty RahasiaKesulitan = Difficulty.Hard;
+
+        /// <summary>Peluang Batu Segel GameDev dibanding Batu Segel biasa.</summary>
+        public const float RahasiaFaktorSegel = 0.1f;
+
+        /// <summary>Peluang Batu Segel GameDev jatuh dari satu musuh di tahap 3-3 Sulit.</summary>
+        public static float PeluangBatuGameDev
+        {
+            get { return ChestDropChanceRegular * ChestContentWeights[2] * RahasiaFaktorSegel; }
+        }
+
+        public const string MrRiusNama = "Mr Rius";
+
+        /// <summary>Kunci gambar Mr Rius di Resources/Art (boss_rius, boss_rius_attack_0, dst.).</summary>
+        public const string MrRiusArt = "boss_rius";
+
+        /// <summary>Pengali Nyawa dan Serangan Mr Rius terhadap bos Babak 3 tingkat Sulit.</summary>
+        public const float MrRiusPengaliNyawa    = 2f;
+        public const float MrRiusPengaliSerangan = 2f;
+
+        /// <summary>Ledakan Mr Rius sama dengan bos lain supaya tetap bisa dikalahkan.</summary>
+        public const float MrRiusLedakan = BossLedakanDamage;
+
+        /// <summary>Tema tampilan: 0 Klasik (bawaan), 1 Hijau GameDev (hadiah Mr Rius).</summary>
+        public const int TemaKlasik = 0;
+        public const int TemaHijau  = 1;
+        public static readonly string[] NamaTema = { "Klasik", "Hijau" };
+
+        // ============================================================
+        //  Ketebalan arena (2026-12-02)
+        // ============================================================
+        // Permintaan pemilik (saran dosen pembimbing: "pengaturan alpha"):
+        // penggeser "Ketebalan game" di Pengaturan > Umum menipiskan arena,
+        // yaitu latar, lantai, tokoh, dan HUD-nya. Jendela menu tetap pekat.
+        // Langit tetap tembus penuh berapa pun nilainya. Batas paling tipis
+        // 20% supaya game tidak pernah hilang dari layar.
+
+        /// <summary>Ketebalan arena paling tipis (0..1).</summary>
+        public const float KetebalanMinimum = 0.2f;
+
+        /// <summary>Ketebalan arena bawaan: pekat penuh, sama seperti sebelum fitur ini ada.</summary>
+        public const float KetebalanBawaan = 1f;
+
+        /// <summary>Nama berkas shader penipis di Assets/Resources, tanpa ekstensi.</summary>
+        public const string KetebalanShader = "Shaders/MbhKetebalan";
+
+        /// <summary>
+        /// Warna pembersih kedua kamera. Di build harus hitam dengan alfa 0:
+        /// Windows menyusun jendela overlay sebagai warna premultiplied, jadi
+        /// warna apa pun pada piksel beralfa 0 ditambahkan ke aplikasi di
+        /// belakang permainan dan langit tampak berwarna. Di Editor dipakai
+        /// warna gelap pekat supaya pratinjau mudah dilihat.
+        /// </summary>
+        public static Color WarnaKosongKamera(bool editor)
+        {
+            return editor ? new Color(0.05f, 0.04f, 0.07f, 1f) : new Color(0f, 0f, 0f, 0f);
+        }
+
+        /// <summary>Merapikan nilai ketebalan: nilai kosong atau rusak kembali pekat, lalu dijepit 20%..100%.</summary>
+        public static float RapikanKetebalan(float k)
+        {
+            if (float.IsNaN(k) || k <= 0f) return KetebalanBawaan;
+            return Mathf.Clamp(k, KetebalanMinimum, 1f);
+        }
 
         // ============================================================
         //  Ritme pertarungan

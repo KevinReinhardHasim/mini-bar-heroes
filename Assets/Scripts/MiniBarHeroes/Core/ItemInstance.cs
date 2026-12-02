@@ -95,6 +95,15 @@ namespace MiniBarHeroes
         public SealStone Seal      { get { return (SealStone)seal; } }
         public ChestType Chest     { get { return (ChestType)chestType; } }
 
+        /// <summary>
+        /// Barang permanen: Batu Segel GameDev (2026-12-02). Tidak bisa dijual,
+        /// tidak hilang saat dipakai, dan tetap masuk walau Tas sedang penuh.
+        /// </summary>
+        public bool Permanen
+        {
+            get { return Kind == ItemKind.BatuSegel && Seal == SealStone.GameDev; }
+        }
+
         // ============================================================
         //  Pabrik
         // ============================================================
@@ -135,7 +144,8 @@ namespace MiniBarHeroes
 
         public static ItemInstance NewSeal(SealStone s)
         {
-            // Batu Segel diperlakukan setara tingkat rarity Mistis.
+            // Batu Segel diperlakukan setara tingkat rarity Mistis, termasuk Batu
+            // Segel GameDev yang tampil seperti Batu Segel biasa.
             return new ItemInstance
             {
                 kind = (int)ItemKind.BatuSegel,
@@ -244,7 +254,7 @@ namespace MiniBarHeroes
         /// <summary>Harga jual melalui operasi Alchemy pada Cube.</summary>
         public int SellValue()
         {
-            if (Kind == ItemKind.PetiHarta) return 0;
+            if (Kind == ItemKind.PetiHarta || Permanen) return 0;
             return GameConfig.SellPrice[Mathf.Clamp(rarity, 0, 4)];
         }
 
@@ -259,8 +269,15 @@ namespace MiniBarHeroes
         /// Uraian lengkap untuk kotak info. Nama barang tidak diulang di sini
         /// karena sudah tampil sebagai judul kotak info.
         /// </summary>
-        public string Tooltip()
+        /// <param name="infoRahasia">
+        /// True setelah Mr Rius dikalahkan: Batu Segel GameDev menampilkan
+        /// penjelasan easter egg. Sebelum itu keterangannya seperti Batu Segel biasa.
+        /// </param>
+        public string Tooltip(bool infoRahasia = false)
         {
+            if (Permanen && infoRahasia)
+                return GameDatabase.GameDevSealInfo + "\nKlik untuk membaca penjelasannya.";
+
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             if (Kind == ItemKind.Equipment && classBound)
                 sb.Append("Khusus ").Append(GameDatabase.Hero(Klass).ClassName).Append("\n");
@@ -271,7 +288,7 @@ namespace MiniBarHeroes
 
             if (Kind == ItemKind.Equipment)
             {
-                sb.Append("Slot dekorasi: ").Append(FilledSockets()).Append("/")
+                sb.Append("Tempat Batu Magis: ").Append(FilledSockets()).Append("/")
                   .Append(sockets.Length).Append("\n");
                 for (int i = 0; i < sockets.Length; i++)
                 {
@@ -288,7 +305,9 @@ namespace MiniBarHeroes
                 sb.Append(GameDatabase.SealDescription(Seal)).Append("\n");
 
             if (Kind == ItemKind.PetiHarta)
-                sb.Append("Buka untuk memperoleh perlengkapan, Batu Magis, atau Batu Segel.\n");
+                sb.Append("Buka untuk mendapat perlengkapan, Batu Magis, atau Batu Segel.\n");
+            else if (Permanen)
+                sb.Length = Mathf.Max(0, sb.Length - 1);   // tanpa harga jual, sebab tidak bisa dijual
             else
                 sb.Append("Harga jual: ").Append(UIKit.FormatNumber(SellValue())).Append(" Emas");
 

@@ -125,7 +125,7 @@ memakai gambar placeholder buatan kode.
 
 ```
 hero_Tanker  hero_Warrior  hero_Thrower            gambar diam, sekaligus awalan frame
-hero_<Kelas>_walk_0/1  hero_<Kelas>_attack_0/1     frame jalan dan serang
+hero_<Kelas>_walk_0..3  hero_<Kelas>_attack_0/1    frame jalan (lihat bagian 33) dan serang
 potret_<Kelas>                                     potret untuk tab pahlawan
 enemy_Melee_d1  enemy_Ranged_d1 (+ _walk_N, _attack_N)   musuh biasa per babak
 boss_1  boss_2 (+ _attack_N, _ultimate_N)          bos per babak
@@ -197,7 +197,7 @@ permainan terhadap Tabel 3.3, 3.4, 3.6, 3.8, 3.9, 3.12, 3.14, 3.16, 3.18, 3.19,
 3.20 serta Persamaan 3.1 dan 3.3. Jalankan dari terminal:
 
 ```bash
-"C:/Program Files/Unity/Hub/Editor/6000.3.20f1/Editor/Unity.exe" -batchmode -nographics -quit -projectPath "C:/Users/USERR/Desktop/CLAUDE/GAME SKRIPSI/Mini Bar Heroes" -executeMethod MiniBarHeroesValidator.Validate -logFile -
+"C:/Program Files/Unity/Hub/Editor/6000.3.20f1/Editor/Unity.exe" -batchmode -nographics -quit -projectPath "<folder proyek Mini Bar Heroes>" -executeMethod MiniBarHeroesValidator.Validate -logFile -
 ```
 
 Keluaran yang diharapkan: `[MBH] SEMUA PEMERIKSAAN LULUS.` dengan exit code 0.
@@ -392,14 +392,14 @@ pertarungan tetap jelas terbaca.
 |---|---|
 | HERO / Tanker / Thrower / Warrior | PAHLAWAN / Petarung / Pelempar / Pejuang (sejak bagian 23; sebelumnya Kesatria / Penyihir / Pemanah) |
 | Inventory / Formation | Tas / Formasi |
-| CUBE / Synthesis / Alchemy / Decoration / Removal | KUBUS / Penggabungan / Peleburan / Penyematan / Pelepasan |
+| CUBE / Synthesis / Alchemy / Decoration / Removal | KUBUS / Gabung / Jual / Pasang Batu / Lepas Batu (sejak bagian 33; sebelumnya Penggabungan / Peleburan / Penyematan / Pelepasan) |
 | SETTINGS / General / Graphic / Audio / Others | PENGATURAN / Umum / Grafik / Suara / Lainnya |
 | ACT / Stage / Dungeon | Babak / Tahap / Babak |
 | EASY / MEDIUM / HARD | Mudah / Sedang / Sulit |
-| Gold / EXP / Level / Skill / Cooldown | Emas / Pengalaman / Tingkat / Kemampuan / Jeda |
-| Max HP / Attack / Armor / Dodge | Nyawa Maks / Serangan / Pertahanan / Kelit |
-| Attack Speed / Critical Chance / Critical Damage | Kecepatan Serang / Peluang Kritis / Kerusakan Kritis |
-| Cooldown Reduction / Movement Speed | Pengurangan Jeda / Kecepatan Gerak |
+| Gold / EXP / Level / Skill / Cooldown | Emas / Pengalaman / Tingkat / Kemampuan / Waktu Tunggu (sejak bagian 33; "Jeda" kini hanya berarti menu saat permainan dihentikan) |
+| Max HP / Attack / Armor / Dodge | Nyawa Maksimal / Serangan / Pertahanan / Peluang Menghindar (sejak bagian 33) |
+| Attack Speed / Critical Chance / Critical Damage | Kecepatan Serang / Peluang Kritis / Kekuatan Kritis (sejak bagian 33) |
+| Cooldown Reduction / Movement Speed | Pengurang Waktu Tunggu (sejak bagian 33) / Kecepatan Gerak |
 | Rarity / Gem / Equipment / Key Item / Item | Kelangkaan / Permata / Perlengkapan / Barang Kunci / Barang |
 
 Pemeriksa otomatis memuat bagian `CheckBahasa` yang membaca seluruh teks dari
@@ -1269,3 +1269,274 @@ Catatan Editor: setiap kali Unity dijalankan dalam batchmode (pemeriksa otomatis
 `Library/LastSceneManagerSetup.txt` berisi daftar scene kosong, sehingga Editor berikutnya terbuka dengan
 scene kosong. Kembalikan isinya ke `Assets/Scenes/MiniBarHeroes.unity`, atau buka scene itu dari jendela
 Project.
+
+## 30. Sepuluh perbaikan dari uji coba pemilik (2026-10-29)
+
+Permintaan pemilik setelah mencoba game; setiap usulan ditunjukkan dulu lewat gambar pratinjau dan disetujui.
+
+| Masalah | Perbaikan | Letak kode |
+|---|---|---|
+| Sulit tahu senjata untuk siapa | Potret kecil pemilik di pojok kiri atas ubin senjata (Tas, Kubus). Hanya senjata yang terikat kelas, jadi perlengkapan lain tidak diberi tanda | `UIKit.OwnerBadge` |
+| Pesan "Emas tidak cukup" jauh dari tombol | Pesan Kubus tampil 5 detik di samping tombol operasinya, GABUNGKAN nonaktif selama Emas kurang, baris biaya merah beserta Emas yang dimiliki | `CubeScreen.Note`, `NoteBox`, `DrawNote` |
+| Delima hanya berbingkai, tanpa latar | Ubin sementara `gem_Delima_1..5`: latar warna kelangkaan diambil dari ubin Zamrud, permatanya buatan kode (Drive belum punya gambar Delima) | `Resources/Art` |
+| Isi Tas tampil di tengah | Ubin Tas dimulai dari kiri atas | `HeroScreen` (`childAlignment = UpperLeft`) |
+| Musuh bergerak statis | Musuh jarak jauh Babak 1 diberi frame jalan; musuh Babak 2-3 dan Bos Babak 3 memakai gambarnya sendiri dari Drive. Musuh Babak 2-3 tidak punya pose diam, jadi frame jalan 1 dipakai (pilihan pemilik). Gambar Bos Babak 3 di Drive menghadap kiri, jadi dicerminkan agar menghadap pahlawan. Bos memang tidak pernah berpindah tempat | `Resources/Art`, `SpriteFactory.EnemyArtKey` |
+| Kartu Pahlawan tanpa gambar besar | Gambar full render dari Drive (`full_<kelas>.png`) dengan animasi bernapas buatan kode, karena Drive hanya punya satu gambar diam | `SpriteFactory.FullRender`, `UI/IdleBreath.cs` |
+| Ikon Emas dan Pengalaman belum dipakai | Koin Emas di depan jumlah Emas pada HUD, jendela Pahlawan, jendela Kubus, dan baris biaya Penggabungan; bola Pengalaman di depan bilah Pengalaman | `UIManager`, `HeroScreen`, `CubeScreen`, `UIKit.CoinBeforeText` |
+| Tidak ada animasi saat musuh kalah | Satu bola Pengalaman per pahlawan hidup dan satu koin Emas terlempar, memantul, lalu terbang ke pahlawan dan ke kotak Emas; kotak Emas menampilkan "+N", pahlawan pembunuh menampilkan "+N Pengalaman". Hanya tampilan, hadiah tetap diberikan saat musuh kalah | `Battle/LootFly.cs`, `BattleManager.SpawnRewardDrops`, `UIManager.PopGold` |
+| Barang tingkat tertinggi terlalu mudah | Lihat tabel peluang di bawah | `GameConfig` |
+
+| Peluang | 2026-10-23 | 2026-10-29 |
+|---|---|---|
+| Kelangkaan Peti Biasa (Umum sampai Legenda) | 55 / 30 / 10 / 4 / 1 % | 70 / 22 / 6 / 1,99 / 0,01 % |
+| Kelangkaan Peti Bos (Umum sampai Legenda) | 35 / 30 / 20 / 10 / 5 % | 45 / 30 / 17 / 7 / 1 % |
+| Penggabungan Umum / Langka / Unik / Mistis | 60 / 60 / 60 / 60 % | 60 / 50 / 35 / 20 % |
+
+Pengukuran di Editor: 100.000 undian Peti Biasa memberi 70.098 / 21.810 / 6.001 / 2.081 / 10, Peti Bos
+44.934 / 30.095 / 16.928 / 7.025 / 1.018, dan 400 Penggabungan per tingkat berhasil 242 / 202 / 133 / 74 kali.
+
+Objek antarmuka baru (`IkonEmas`, `TambahEmas`, `IkonPengalaman`) ditambahkan ke scene lewat menu
+**Perbarui Kerangka Scene**, jadi `SceneTree.Version` tetap 17 dan tata letak buatan tangan tidak hilang.
+Angka Emas di HUD dan bilah Pengalaman digeser memberi tempat ikon hanya bila letaknya masih bawaan kode
+(`UIKit.MoveTopLeft`).
+
+Ikut diperbarui: kedua build (di tempat), draf skripsi `535230132_Skripsi_draf_4.2.docx`/`.pdf` (stabilo
+kuning: Tabel 3.14, teks Synthesis, 3.2.4, enam butir baru 3.2.5, BAB IV, Gambar 3.21, 3.61, 3.62, 3.64,
+L3.3, L3.7, L4.5, L4.6, L4.8, dan lima baris baru Tabel L5.1), serta buku manual PDF halaman 8, 12, 13, dan 14.
+
+## 31. Delima, ukuran bos, gambar penuh pahlawan, dan peluang Legenda (2026-10-30)
+
+Permintaan pemilik berikutnya; pratinjau disetujui dengan semua pilihan yang direkomendasikan.
+
+| Permintaan | Perbaikan | Letak kode |
+|---|---|---|
+| Delima sudah ada di Drive | `gem_Delima_1..5` diganti ubin Drive (`Delima-0N.png`, 4500 px, diperkecil ke 128 x 128 seperti batu lain). Berkas `.meta` tetap | `Resources/Art` |
+| Bos mengecil saat menyerang | Frame serang bos di Drive digambar dengan ukuran berbeda dari pose diamnya, jadi tampil 12-26% lebih kecil. Frame diekspor ulang lebih besar: Bos Babak 1 serang x1,35 dan Ledakan x1,25, Bos Babak 2 x1,13, Bos Babak 3 x1,18 (kepala dan badan sama besar dengan pose diam). Pivot di `.meta` berupa pecahan lebar, jadi tidak berubah. Frame pahlawan dan musuh biasa sudah dicek dan tidak mengecil | `Resources/Art` |
+| Gambar penuh seperti Taskbar Heroes | Klik potret pada kartu pahlawan membuka lapisan gelap di atas seluruh jendela Pahlawan: judul "-Nama Pahlawan-", kelas, keterangan, dan full render besar yang bernapas (`IdleBreath`). Ditutup dengan X, klik di mana saja, atau saat jendela ditutup | `HeroScreen.BuildFullView`, `ShowFullView`, `HideFullView` |
+| 1 Legenda tiap 1000 Peti Biasa | Peluang Legenda 0,1% (rata-rata 1 dari 1000), selisihnya diambil dari Mistis. Peti yang keluar Legenda tidak pernah berisi Batu Segel | `GameConfig.ChestRarityBiasa`, `LootSystem.OpenChest` |
+| Penggabungan ke Legenda lebih sulit | Mistis ke Legenda 5%; tingkat lain tetap | `GameConfig.SynthesisChanceByTier` |
+
+| Peluang | 2026-10-29 | 2026-10-30 |
+|---|---|---|
+| Kelangkaan Peti Biasa (Umum sampai Legenda) | 70 / 22 / 6 / 1,99 / 0,01 % | 70 / 22 / 6 / 1,9 / 0,1 % |
+| Kelangkaan Peti Bos (Umum sampai Legenda) | 45 / 30 / 17 / 7 / 1 % | tetap |
+| Penggabungan Umum / Langka / Unik / Mistis | 60 / 50 / 35 / 20 % | 60 / 50 / 35 / 5 % |
+
+Pengukuran di Editor (100.000 peti): undian Peti Biasa 70.171 / 21.963 / 5.908 / 1.862 / 96 dan Peti Bos
+44.957 / 30.117 / 16.940 / 6.995 / 991; dari 100.000 Peti Biasa yang dibuka, 94 berisi barang Legenda dan tidak
+satu pun Batu Segel. Penggabungan berhasil 247 / 200 / 152 dari 400 dan 204 dari 4.000 untuk Mistis (5,1%).
+
+Lapisan `GambarPenuh` (beserta `Judul`, `Kelas`, `Label`, `Btn_X`, `Gambar`) ditambahkan ke scene lewat
+**Perbarui Kerangka Scene**, jadi `SceneTree.Version` tetap 17. Lapisan dibuat paling akhir di bawah `Panel`
+supaya menutupi baris lambang menu. Alfanya 0,985 karena proyek memakai ruang warna linear: pada 0,9 tulisan
+terang di bawahnya masih tembus sekitar 30%.
+
+Ikut diperbarui: kedua build (di tempat), draf skripsi `535230132_Skripsi_draf_4.2.docx`/`.pdf` (stabilo
+kuning: Tabel 3.14, teks Synthesis, 3.2.2 Komponen Aset, 3.2.4 Modul Pahlawan, 3.2.5 butir Penurunan Peluang dan
+Pelengkapan Aset serta dua butir baru, BAB IV, Gambar 3.62 dengan panel gambar penuh, Gambar 3.64, L3.3, L4.7,
+L4.8, dan Tabel L5.1 kini 77 baris; [Saran] tentang ubin Delima dihapus karena sudah terpenuhi), serta buku
+manual PDF halaman 10-14 dan gambar sumbernya di `docs/buku_manual/img`.
+
+## 32. Revisi Buku Manual: instalasi bergambar dan karakter hi-res (2026-11-01)
+
+Buku manual kini berada di luar repo: `GAME SKRIPSI\docs\Buku_Manual_Mini_Bar_Heroes.pdf` (dipindahkan pemilik), tetap 19
+halaman. Versi sebelumnya: `docs\buku_manual\Buku_Manual_Mini_Bar_Heroes_versi_1030.pdf` di folder yang sama.
+
+| Halaman | Perubahan |
+|---|---|
+| 4 | Tautan unduh ZIP dari Google Form (bisa diklik, alamatnya juga tertulis), 5 langkah bergambar menggantikan daftar teks, nama simpanan ditulis `minibarheroes_alfa.json` karena ZIP-nya build uji alfa, bagian Data simpanan dan Menutup dipersingkat |
+| 7 | Tiga pahlawan memakai Full Render asli Drive |
+| 8 | Bos Babak 1-2 memakai Full Render asli Drive; Bos Babak 3 dan musuh biasa diekspor ulang dari gambar asli Drive; Bos Babak 3 kini menghadap kiri seperti Bos Babak 1-2 |
+
+Gambar pecah karena manual memakai sprite game setinggi 256 piksel. Bos Babak 3 dan musuh biasa tidak punya Full Render di
+Drive, jadi tetap tampak kotak-kotak sampai perancang visual menyediakannya.
+
+Gambar langkah 1, 2, 3, dan 5 berasal dari tampilan asli. Langkah 4 (peringatan SmartScreen) berlabel "Ilustrasi", karena
+peringatan itu tidak muncul saat salinan game bertanda unduhan internet dibuka di PC pengembang.
+
+Sampul (halaman 1) ikut memakai Full Render ketiga pahlawan pada hari yang sama, dengan urutan dan garis emas yang tetap.
+
+## 33. Logo FTI UNTAR, NPM, animasi jalan, dan kata yang lebih natural (2026-11-02)
+
+Semua perubahan ini dipilih pemilik dari pratinjau sebelum diterapkan.
+
+| Perubahan | Rincian | Berkas |
+|---|---|---|
+| Logo | Logo FTI UNTAR menggantikan logo UNTAR lama. Kotaknya lebih lebar (251 x 100) dan kotak logo Game Development mengecil (95 x 100) | `logo_untar_fti.png`, `SettingsScreen.AboutScreen` |
+| Tentang | Isi jendela naik 40 piksel, jadi baris "Universitas Tarumanagara" tidak lagi tertutup tombol KEMBALI. "Penulis" menjadi "Dibuat oleh" | `SettingsScreen.AboutScreen` |
+| NPM | "NIM" Kevin Tanudjaja menjadi "NPM" | `GameConfig.ArtBy` |
+| Animasi jalan | 4 frame, 8 frame per detik; tubuh naik 2 piksel pada frame kaki terangkat | `Unit.WalkFps`, `Unit.WalkBob`, `Resources/Art/*_walk_0..3` |
+| Kata | Kalimat kaku diganti, "permainan" dan "bilah tugas" menjadi "game" dan "taskbar", dan RPG boleh dipakai | 17 berkas `Assets/Scripts` |
+| Angka | Ribuan memakai titik (381.522), pecahan memakai koma (1,5) | `UIKit.FormatNumber`, `UIKit.FormatDecimal` |
+| Tata letak | Kotak keterangan Kubus lebih tinggi 16 piksel supaya keterangan Gabung muat, dan slider suara 110 piksel supaya "Suara Tombol dan Menu" tidak tertutup | `CubeScreen`, `SettingsScreen.SliderRow` |
+
+### Animasi jalan
+
+Drive hanya berisi 2 frame jalan per karakter. Empat frame dalam game tersusun seperti berikut:
+
+| Frame | Isi |
+|---|---|
+| `walk_0` | Gambar asli perancang 1 |
+| `walk_1` | Badan atas gambar 1, kaki belakang terangkat dan maju (buatan) |
+| `walk_2` | Gambar asli perancang 2 |
+| `walk_3` | Badan atas gambar 2, kaki belakang terangkat dan maju (buatan) |
+
+Keempat frame satu karakter berukuran sama dan berpivot sama. Gambar asli 2 digeser supaya kepalanya berimpit dengan gambar
+asli 1, sehingga badan tidak lagi melompat kiri-kanan. Pada musuh jarak dekat, pedang tetap naik turun karena dua gambar
+aslinya memang berbeda posisi pedang. Bila perancang visual menyediakan frame jalan baru, cukup timpa keempat berkas ini.
+
+### Istilah yang berubah
+
+| Sebelumnya | Sekarang |
+|---|---|
+| Kerusakan Kritis | Kekuatan Kritis |
+| Jeda (kemampuan) | Waktu Tunggu; menu Esc tetap bernama Jeda |
+| Pengurangan Jeda | Pengurang Waktu Tunggu |
+| Kelit | Peluang Menghindar |
+| Slot dekorasi | Tempat Batu Magis |
+| Penggabungan / Peleburan / Penyematan / Pelepasan | Gabung / Jual / Pasang Batu / Lepas Batu |
+| MISS | MELESET |
+| Nyawa Maks | Nyawa Maksimal |
+| pita arena | arena |
+| Skala Tampilan | Ukuran Tampilan |
+
+### Catatan untuk pengubah kode
+
+Nama objek baris Pengaturan (`Row_<label>`) dan tombol (`Btn_<tulisan>`) berasal dari tulisannya. Mengganti tulisan berarti
+nama objek di scene ikut berubah. Bila nama di scene tidak diganti, game membuat objek baru dan objek lama tetap tergambar. Pada
+revisi ini, enam `Row_` dan tiga `Btn_+<jumlah Emas>` diganti langsung di berkas scene, jadi `SceneTree.Version` tetap 17 dan
+susunan tangan tidak terhapus.
+
+### Hasil uji
+
+- Pemeriksa otomatis lulus; pemeriksaan frame jalan kini mengharapkan 4 frame.
+- Uji play-mode pada semua jendela: 0 galat. Sprite berganti walk_0 sampai walk_3 dan tubuh naik 0,05 satuan pada frame ganjil.
+- Kedua build dibuat ulang di tempatnya, lalu dijalankan 12 detik: tidak ada galat pada `Player.log`.
+
+Buku Manual ikut diperbarui, yaitu logo, NPM, istilah, dan 17 tangkapan layar. Kalimat penjelasnya tetap memakai kata
+"permainan". Draf skripsi tidak diubah atas pilihan pemilik, jadi masih memakai istilah lama. ZIP uji alfa di Drive juga belum
+berisi perubahan ini.
+
+## 34. Arena sempit, HUD di pasir, panduan, peti otomatis, dan seret barang (2026-11-06)
+
+Semua perubahan ini dipilih pemilik dari pratinjau sebelum diterapkan.
+
+| Perubahan | Rincian | Berkas |
+|---|---|---|
+| Arena | Lebar 690 px pada 2x (dulu 1220), tinggi 174. Jendela tetap 1220 x 774, karena tiga jendela menu berderet di atasnya | `GameConfig.ArenaWidthPx`, `WindowWidthPx` |
+| HUD | Chip tahap, Emas, dan tombol Pilihan pindah ke pasir. Pasir setinggi chip itu (46 px). Tanda Tas penuh di kiri atas, chip bos di kanan atas | `UIManager.BuildHud`, `GameConfig.GroundBandPx` |
+| Barisan | Titik berdiri pahlawan memakai jarak tetap (0,3 / -1,4 / -3,1 unit dari tengah), bukan pecahan lebar arena | `BattleManager.AnchorUnits` |
+| Skala | 1x = 0,7, 1,5x = 0,85, 2x = 1,0. Permainan baru mulai di 1,5x. Bila layar terlalu pendek, dipakai skala terbesar yang muat; pilihan pemain tetap tersimpan | `GameConfig.DisplayScaleFactors`, `GameApp.FittingScale` |
+| Panduan | 6 halaman bergambar, muncul sekali (sesudah Hadiah Saat Ditinggal bila ada), menghentikan pertarungan, dan bisa dibuka lagi dari Pengaturan > Lainnya > Panduan bermain | `UI/PanduanScreen.cs`, `Resources/Art/panduan_1..6` |
+| Peti | Setiap Peti Harta terbuka sendiri 40 detik (waktu permainan) setelah didapat. Tombol Buka Semua Peti menyala, berlencana jumlah peti, dan menunjukkan hitung mundurnya | `GameApp.UpdatePetiOtomatis`, `HeroScreen.RefreshPeti` |
+| Seret barang | Dari Tas ke petak lain (urutan buatan pemain, `invSort = -1`, sampai tombol urutkan ditekan), ke slot pahlawan (pasang), dari slot ke Tas (lepas), dan dari Tas ke Kubus (bahan Gabung, perlengkapan atau Batu Magis untuk Pasang Batu) | `UI/ItemDrag.cs`, `UI/ItemDropTarget.cs` |
+| Gugur | Jendela Gugur dihapus. Gantinya pemberitahuan kecil di tengah atas arena dengan tombol ULANGI; ringkasan tahap muncul saat kursor diarahkan. Tahap tetap diulang sendiri setelah 6 detik | `UIManager.ShowGugur`, `GameApp.HandleDefeat` |
+| Hadiah Saat Ditinggal | Tombol menghitung mundur dari 30. Saat habis, jendela tertutup dan hadiah tetap masuk | `OfflineRewardScreen.Tick` |
+
+### Letak arena di dalam jendela
+
+Yang disimpan kini adalah tepi kiri arena di layar (`stripX`, `stripPosScale`), bukan tepi kiri jendela. Jendela diletakkan
+supaya arena berada di tepi kanannya, sehingga jendela menu terbuka ke kiri. Bila arena diseret ke dekat tepi kiri layar,
+jendela berhenti di tepi layar dan arena bergeser di dalamnya (`TaskbarOverlay.ArenaOffsetPx`). Kamera arena, HUD, dan
+pemeriksaan klik ikut letak itu. Simpanan lama yang hanya punya `windowX` dibaca sekali dengan ukuran lama (1220 x 780,
+faktor 0,5 / 0,75 / 1), lalu pita tetap menempel ke tepi layar terdekat.
+
+Di Editor tidak ada jendela sungguhan, jadi arena selalu rata kanan. Ukuran Game view siap pakai di Editor perlu disesuaikan
+dengan ukuran baru: MBH 1x = 854 x 542, MBH 1,5x = 1037 x 658, MBH 2x = 1220 x 774.
+
+### Catatan untuk pengubah kode
+
+- Jendela Gugur (`Screen_Death`) sudah dihapus dari scene. `ScreenId.Death` masih ada di daftar, tetapi tidak dipakai lagi.
+- Chip HUD di scene yang masih di letak lama dipindah lewat `UIKit.MoveTopLeft`, `MoveTopRight`, dan `MovePlace`. Chip yang
+  sudah digeser tangan di Editor dibiarkan.
+- Peti tidak terbuka sendiri selama barang sedang diseret, supaya petak Tas tidak disusun ulang di tengah seretan.
+- Saat barang diseret, jendela tetap menangkap klik walau kursor lewat di atas bagian yang tembus pandang.
+
+### Hasil uji
+
+- Pemeriksa otomatis lulus, termasuk ukuran skala baru, letak arena di dalam jendela, dan angka 40 / 30 / 6 detik.
+- Uji play-mode: Hadiah menghitung mundur (27, lalu 25). Panduan terbuka sendiri dengan waktu berhenti, lalu tidak muncul lagi
+  setelah SELESAI. Sesudah 50 detik permainan, peti di Tas berkurang dari 9 menjadi 5; selama itu musuh terus menjatuhkan
+  peti baru.
+- Seret barang diuji pada empat arah. Batu Magis yang diseret ke slot senjata ditolak.
+- Pemberitahuan gugur muncul, dan tahap diulang setelah 6 detik. Tidak ada galat.
+
+## 35. Jendela menu di tengah arena dan Emas ringkas (2026-11-07)
+
+Kedua perubahan dipilih pemilik dari pratinjau ("Di tengah arena", "1,3 jt dan 2,1 M").
+
+| Perubahan | Rincian | Berkas |
+|---|---|---|
+| Lebar jendela | Pada build, jendela overlay kini selebar layar; tingginya tetap 774 x skala. Bagian kosong tetap tembus klik per piksel. Lebar kanvas = lebar layar / skala | `GameApp.ApplyWindowScale`, `TaskbarOverlay.ScreenWidthPx` |
+| Jendela Pahlawan | Selalu tepat di tengah arena (dijepit 8 px dari tepi kanvas) | `UIScreen.SusunX`, `UIManager.SusunJendela` |
+| Jendela samping | Status di kiri; Portal, Kubus, dan Pengaturan di kanan. Bila sisinya tidak cukup ruang, jendela pindah ke sisi lain. Bila Status dan Portal terbuka bersama dan hanya satu sisi yang lapang, keduanya berderet di sisi itu; bila tidak ada sisi yang cukup untuk dua jendela, ketiganya berderet dan jendela Pahlawan digeser secukupnya | `UIScreen.SusunX` |
+| Pesan singkat | Selalu di tengah arena (diubah lagi 2026-11-07, lihat 35.1). Aturan lama "ruang kosong kiri, lalu kanan" membuat pesan muncul di atas aplikasi lain setelah jendela selebar layar | `UIManager.PlaceToast` |
+| Emas | Mulai 1.000.000 ditulis ringkas dengan satu angka desimal, dibulatkan ke bawah: 1,3 jt dan 2,1 M. Di bawah satu juta tetap lengkap. Dipakai di HUD, jendela Pahlawan, dan Kubus; biaya dan hadiah tetap lengkap | `UIKit.FormatGold` |
+| Contoh piksel | Pemeriksaan tembus klik mengambil contoh di tengah arena, bukan di tengah jendela | `TaskbarOverlay` |
+
+Di Editor kanvas tetap 1220 px dengan arena rata kanan (tengah arena x 875), jadi jendela Pahlawan berada di x 685 dan
+jendela samping di x 293. Tiga jendela sekaligus tidak muat di 1220 px, sehingga ketiganya berderet (48 / 440 / 832).
+
+### Hasil uji
+
+- Pemeriksa otomatis lulus, termasuk `SusunX` (pojok kanan, tengah layar, hanya Portal, kanvas sempit) dan `FormatGold`.
+- Uji play-mode: Pahlawan x 685 dengan tengah arena 875; Emas 1.381.922 tampil "1,3 jt". Tidak ada galat.
+- Kedua build dibuat ulang di tempatnya dan dijalankan: jendela selebar layar (1920 x 774 piksel fisik pada layar 125%),
+  gaya overlay terpasang, tanpa galat di `Player.log`.
+
+### 35.1 Pesan singkat selalu di tengah arena (2026-11-07)
+
+Pemilik melihat pesan "1 Peti Harta dibuka." muncul di kiri layar, di atas Word. Aturan lama mencarikan pesan tempat di
+ruang kosong kiri atau kanan jendela menu; sejak jendela game selebar layar, ruang itu berada di atas aplikasi lain.
+Pemilik memilih dari mockup: "di dalam arena, tepat di bawah jendela Pahlawan", dan tanpa menu tetap seperti sebelumnya.
+
+| Keadaan | Letak pesan (tengah arena, lebar 674) |
+|---|---|
+| Tanpa jendela menu | Tepat di atas arena, 8 px dari tepinya (tidak berubah) |
+| Ada jendela menu | Di dalam arena, 4 px dari tepi atas, tepat di bawah jendela Pahlawan |
+| Chip bos atau Tas penuh tampil | Turun ke bawah chip: 46 px dari tepi atas arena |
+| Pemberitahuan Gugur tampil | Turun ke bawah pemberitahuan: 50 px dari tepi atas arena |
+| Pita diseret ke atas layar (menu di bawah) | Tepat di atas pasir: 90 px dari tepi atas arena, tidak menimpa chip HUD |
+
+Bila chip bos, Tas penuh, atau Gugur muncul selagi pesan tampil, pesan langsung dipindah (`UIManager.Update`).
+Perubahan ini hanya di game; draf skripsi tidak diubah (permintaan pemilik), dan Buku Manual tidak menyebut letak pesan.
+
+Hasil uji: pemeriksa otomatis lulus; uji play-mode mengukur kelima keadaan di atas (ditambah Pahlawan + Status +
+Portal sekaligus) persis pada angka tersebut, tanpa galat.
+
+## 36. Peta Portal dan ikon Batu Segel dari perancang visual (2026-11-11)
+
+Perancang visual menambah dua folder di Drive "Mini Bar Heroes: War of Batavia": `UI/Map 1-3.png` (9 Nov) dan
+`Segel/Segel 1-3.png` (8 Nov). Pemilik memilih dari mockup: Segel dipasangkan menurut nomornya, tombol tahap diletakkan
+di atas jalan pada peta, label "[1-1]" dihapus (pilihan B), dan tahap yang sedang dimainkan diberi bendera.
+
+| Berkas di `Assets/Resources/Art` | Asal | Dipakai oleh |
+|---|---|---|
+| `map_1.png`, `map_2.png`, `map_3.png` (700 x 744) | Drive `UI/Map 1-3.png`, dipotong ke isi gambar, 13 px langit atas dibuang supaya perbandingannya 350 : 372 | `SpriteFactory.ActMap`, latar peta Portal |
+| `map_tab_1.png` .. `map_tab_3.png` (184 x 120) | Potongan bagian atas peta yang sama, perbandingan 46 : 30 | `SpriteFactory.ActMapTab`, tab Babak 1-3 |
+| `seal_Fajar.png`, `seal_Senja.png`, `seal_Purnama.png` (128 x 128) | Drive `Segel 1`, `Segel 2`, `Segel 3` | `SpriteFactory.SealStoneIcon`: Tas, Kubus, Panel Penguji |
+
+Perubahan Portal (`UI/PortalScreen.cs`):
+
+| Bagian | Sebelumnya | Sekarang |
+|---|---|---|
+| Letak simpul tahap | Satu jalur sinus untuk ketiga babak (`MapNodeUv(index)`) | Letak di atas jalan per babak (`SpriteFactory.MapNodeUv(babak, index)`, tabel `ArtMapNodeUv`); diterapkan ulang di `Refresh` setiap ganti babak |
+| Label "[1-1]" | Tampil di kanan simpul | Objeknya tetap ada di scene tetapi dinonaktifkan |
+| Tahap yang sedang dimainkan | Bendera kecil tanpa tulisan | Simpul +10 dengan cincin emas (`UISpriteFactory.MapNodeCurrent`), bendera merah berujung belah (`FlagCloth`) bertuliskan tahapnya, misalnya "1-6" |
+| Arah bendera | Selalu ke kanan | Ke kanan, kecuali bila ke kiri lebih sedikit menutupi simpul lain atau tepi peta (`FlagClash`) |
+| Syarat bendera | Babak dan tahap sama | Ditambah tingkat kesulitan yang dilihat harus sama dengan `Battle.Diff` |
+| Simpul terkunci | Warna nonaktif tombol 65% tembus | Tidak tembus pandang (disabledColor alfa 1) agar terlihat di atas gambar |
+| Nomor tab babak | Tinta gelap | Terang bergaris tepi gelap |
+
+Objek scene baru: `Tulisan` di bawah setiap `Bendera1..10/Kain` (10 objek, lewat *Perbarui Kerangka Scene*, tanpa menaikkan versi).
+
+### Hasil uji
+
+- Pemeriksa otomatis lulus, termasuk pemeriksaan baru: gambar peta, tab, dan ikon Batu Segel dari Drive terpasang, serta
+  simpul tiap babak di dalam bidang peta dan tidak saling menindih walau bercincin emas (sisa jarak 1,3 / 2,1 / 4,9).
+- Uji play-mode: bendera tampil pada 1-6, 2-4, 3-9, dan 1-10 dengan tulisan yang benar; tidak tampil saat tingkat Sedang
+  dilihat; untuk ke-30 tahap selalu ada sisi bendera yang tidak menutupi simpul lain. Tidak ada galat.
+- Kedua build dibuat ulang di tempatnya dan dijalankan (gaya overlay 0x94000000).
+- Buku Manual: hal. 9 (gambar Portal baru, penunjuk 3 dan 4 dipindah), hal. 12 (tiga ikon Batu Segel), hal. 14 (ikon Batu
+  Segel Senja di gambar Kubus Jual). Teks manual tidak diubah.
+- Draf skripsi 4.5: butir 33 dan 34 di 3.2.5 beserta Tabel 3.61-3.62 dan Gambar 3.87-3.90; bagian lain tidak diubah.

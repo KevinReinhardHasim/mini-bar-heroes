@@ -47,98 +47,13 @@ namespace MiniBarHeroes
             string stage = b != null ? b.Dungeon + "-" + b.Stage : "-";
             string diff  = b != null ? UIManager.DifficultyName(b.Diff) : "-";
 
-            _stageInfo.text = "PERMAINAN DIJEDA\nTahap " + stage + "   " + diff;
+            _stageInfo.text = b != null && b.IsSecretStage
+                ? "GAME DIJEDA\nPortal Rahasia   " + GameConfig.MrRiusNama
+                : "GAME DIJEDA\nTahap " + stage + "   " + diff;
             _statsInfo.text =
                 "Emas  " + UIKit.FormatNumber(Profile.gold) + "\n" +
                 "Total musuh dikalahkan  " + UIKit.FormatNumber(Profile.totalKills) + "\n" +
-                "Total Emas diperoleh  " + UIKit.FormatNumber(Profile.totalGoldEarned);
-        }
-    }
-
-    /// <summary>
-    /// Jendela Gugur (Gambar 3.53): ringkasan sesi dalam bentuk daftar baris dan
-    /// hitung mundur singkat sebelum tahap diulang secara otomatis. Tidak ada
-    /// sumber daya yang hilang.
-    /// </summary>
-    public class DeathScreen : UIScreen
-    {
-        public const float RestartDelay = 6f;
-
-        readonly Text[] _rowValue = new Text[5];
-        Text  _countdown;
-        float _timer;
-
-        static readonly string[] RowNames =
-        {
-            "Tahap tercapai", "Musuh dikalahkan", "Emas diperoleh",
-            "Pengalaman diperoleh", "Peti Harta didapat"
-        };
-
-        protected override void BuildBody()
-        {
-            Image card = Section("DeathCard", 0f, 0f, BodyWidth, BodyHeight, null);
-
-            Text head = UIKit.Label(card.transform, "SELURUH PAHLAWAN GUGUR", 20, UITheme.Bad,
-                                    TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIKit.TopStretch(head, 10f, 10f, 14f, 28f);
-
-            for (int i = 0; i < RowNames.Length; i++)
-            {
-                Image row = UIKit.Slot(card.transform, "Row" + i);
-                UIKit.TopStretch(row, 14f, 14f, 52f + i * 36f, 30f);
-
-                Text name = UIKit.Label(row.transform, RowNames[i], UITheme.FontSmall, UITheme.TextDim);
-                UIKit.Stretch(name, 10f, 0f, 150f, 0f);
-
-                _rowValue[i] = UIKit.Label(row.transform, "", UITheme.FontSmall, UITheme.Text,
-                                           TextAnchor.MiddleRight, FontStyle.Bold);
-                UIKit.Stretch(_rowValue[i], 150f, 0f, 10f, 0f);
-            }
-
-            Text note = UIKit.WrapLabel(card.transform,
-                "Emas, Pengalaman, perlengkapan, dan Batu Magis tetap tersimpan.",
-                UITheme.FontTiny, UITheme.TextFaint, TextAnchor.UpperCenter);
-            UIKit.TopStretch(note, 14f, 14f, 238f, 34f);
-
-            _countdown = UIKit.Label(card.transform, "", UITheme.FontHeader, UITheme.Gold,
-                                     TextAnchor.MiddleCenter, FontStyle.Bold);
-            UIKit.TopStretch(_countdown, 10f, 10f, 276f, 24f);
-
-            Button now = UIKit.TextButton(card.transform, "ULANGI SEKARANG", UITheme.FontBody,
-                                          delegate { App.RestartCurrentStage(); }, true);
-            UIKit.TopStretch(now, 30f, 30f, 330f, 38f);
-
-            Button portal = UIKit.TextButton(card.transform, "KEMBALI KE PORTAL", UITheme.FontBody,
-                                             delegate { App.OpenScreen(ScreenId.Portal); });
-            UIKit.TopStretch(portal, 30f, 30f, 376f, 38f);
-        }
-
-        public override void Show()
-        {
-            _timer = RestartDelay;
-            base.Show();
-        }
-
-        public override void Refresh()
-        {
-            BattleManager b = App.Battle;
-            if (b == null) return;
-
-            _rowValue[0].text = b.Dungeon + "-" + b.Stage + "  " + UIManager.DifficultyName(b.Diff);
-            _rowValue[1].text = b.IsBossStage
-                ? b.KillsThisStage.ToString()
-                : b.KillsThisStage + " / " + b.QuotaTotal;
-            _rowValue[2].text = UIKit.FormatNumber(b.GoldThisStage);
-            _rowValue[3].text = UIKit.FormatNumber(b.ExpThisStage);
-            _rowValue[4].text = b.ChestsThisStage.ToString();
-        }
-
-        public void Tick(float dt)
-        {
-            if (!Visible) return;
-            _timer -= dt;
-            _countdown.text = "Mengulang tahap dalam " + Mathf.Max(0, Mathf.CeilToInt(_timer)) + " detik";
-            if (_timer <= 0f) App.RestartCurrentStage();
+                "Total Emas didapat  " + UIKit.FormatNumber(Profile.totalGoldEarned);
         }
     }
 
@@ -152,8 +67,13 @@ namespace MiniBarHeroes
     /// </summary>
     public class OfflineRewardScreen : UIScreen
     {
-        Text  _duration, _percent, _gold, _exp;
-        Image _bar;
+        /// <summary>Jendela tertutup sendiri setelah sekian detik; hadiahnya tetap masuk.</summary>
+        public const float AutoCloseSeconds = 30f;
+
+        Text   _duration, _percent, _gold, _exp;
+        Image  _bar;
+        Button _take;
+        float  _timer;
 
         protected override float WindowHeight { get { return 410f; } }
         protected override float BottomMargin { get { return 14f; } }
@@ -170,7 +90,7 @@ namespace MiniBarHeroes
                                      UITheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIKit.TopStretch(hello, 10f, 10f, 10f, 22f);
 
-            Text away = UIKit.Label(card.transform, "Keterangan", "Permainan ditinggalkan selama",
+            Text away = UIKit.Label(card.transform, "Keterangan", "Game ditinggal selama",
                                     UITheme.FontSmall, UITheme.TextDim, TextAnchor.MiddleCenter);
             UIKit.TopStretch(away, 10f, 10f, 38f, 18f);
 
@@ -197,16 +117,37 @@ namespace MiniBarHeroes
                               "Pengalaman", "untuk setiap pahlawan");
 
             Text foot = UIKit.WrapLabel(Body,
-                "Hadiah dihitung dari lama permainan ditutup dan berhenti bertambah setelah " +
-                Mathf.RoundToInt(GameConfig.OfflineCapHours) + " jam (paling banyak " +
+                "Hadiah dihitung dari lamanya game ditutup, paling lama " +
+                Mathf.RoundToInt(GameConfig.OfflineCapHours) + " jam (maksimal " +
                 UIKit.FormatNumber(GameConfig.OfflineMaxGold) + " Emas dan " +
-                UIKit.FormatNumber(GameConfig.OfflineMaxExp) + " Pengalaman). Peti Harta tidak ikut terkumpul.",
+                UIKit.FormatNumber(GameConfig.OfflineMaxExp) + " Pengalaman). Peti Harta tidak termasuk.",
                 UITheme.FontTiny, UITheme.TextFaint, TextAnchor.UpperCenter);
             UIKit.TopLeft(foot, 4f, 258f, w - 8f, 48f);
 
-            Button take = UIKit.TextButton(Body, "AMBIL HADIAH", UITheme.FontBody,
-                                           delegate { App.CloseScreen(); }, true);
-            UIKit.TopLeft(take, 30f, 308f, w - 60f, 42f);
+            _take = UIKit.TextButton(Body, "AMBIL HADIAH", UITheme.FontBody,
+                                     delegate { App.CloseScreen(); }, true);
+            UIKit.TopLeft(_take, 30f, 308f, w - 60f, 42f);
+        }
+
+        public override void Show()
+        {
+            _timer = AutoCloseSeconds;
+            base.Show();
+            TulisHitung();
+        }
+
+        /// <summary>Hitung mundur di tombol AMBIL HADIAH; saat habis, jendela tertutup dan hadiah diambil.</summary>
+        public void Tick(float dt)
+        {
+            if (!Visible) return;
+            _timer -= dt;
+            TulisHitung();
+            if (_timer <= 0f) App.CloseScreen();
+        }
+
+        void TulisHitung()
+        {
+            UIKit.SetButtonCaption(_take, "AMBIL HADIAH (" + Mathf.Max(0, Mathf.CeilToInt(_timer)) + ")");
         }
 
         Text RewardRow(string name, float y, Sprite icon, string label, string sub)

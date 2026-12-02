@@ -26,8 +26,14 @@ namespace MiniBarHeroes
         Button[] _heroTabs;
         Image _portrait, _expTrack, _expBar;
         Text  _heroName, _heroLevel, _expText, _statText;
+
+        // ── Gambar penuh pahlawan (dibuka dengan mengeklik potret) ──
+        RectTransform _fullView;
+        Image _fullImage;
+        Text  _fullTitle, _fullClass, _fullDesc;
         readonly Image[]  _slotBox  = new Image[5];
         readonly Image[]  _slotIcon = new Image[5];
+        readonly ItemDrag[] _slotDrag = new ItemDrag[5];
         readonly Image[,] _slotGem  = new Image[5, GameConfig.GemSlotsPerEquip];
 
         // ── Tas dan formasi ──
@@ -45,7 +51,12 @@ namespace MiniBarHeroes
         readonly Button[] _posMaju   = new Button[GameConfig.HeroCount];
         readonly Button[] _posMundur = new Button[GameConfig.HeroCount];
         Text   _capacity;
+        Image  _capacityCoin;
         Button _openAllButton;
+
+        // Penanda peti pada tombol Buka Semua Peti: jumlah peti dan hitung mundur.
+        Image  _petiLencana, _petiHitungKotak;
+        Text   _petiJumlah, _petiHitung;
 
         // ── Baris bawah ──
         int    _sellArmed;          // uid tumpukan yang menunggu konfirmasi jual
@@ -58,7 +69,7 @@ namespace MiniBarHeroes
         { UiIcon.Semua, UiIcon.Senjata, UiIcon.Pelindung, UiIcon.Permata, UiIcon.Kunci };
         static readonly string[] FilterInfo =
         {
-            "Menampilkan seluruh isi tas.",
+            "Tampilkan semua isi Tas.",
             "Hanya senjata.",
             "Hanya Batok, Goni, Sarung Tangan, dan Tarumpah.",
             "Hanya Batu Magis untuk disematkan.",
@@ -70,9 +81,9 @@ namespace MiniBarHeroes
         { UiIcon.Tingkat, UiIcon.UrutJenis, UiIcon.UrutBaru };
         static readonly string[] SortInfo =
         {
-            "Merapikan tumpukan dan mengurutkan menurut tingkat kelangkaan. Tekan lagi untuk membalik urutan.",
-            "Merapikan tumpukan dan mengurutkan menurut jenis barang. Tekan lagi untuk membalik urutan.",
-            "Merapikan tumpukan dan mengurutkan menurut barang yang paling baru didapat. Tekan lagi untuk membalik urutan."
+            "Rapikan tumpukan dan urutkan menurut kelangkaan. Tekan lagi untuk membalik urutan.",
+            "Rapikan tumpukan dan urutkan menurut jenis barang. Tekan lagi untuk membalik urutan.",
+            "Rapikan tumpukan dan urutkan dari barang terbaru. Tekan lagi untuk membalik urutan."
         };
 
         static readonly string[] HeroTabNames = { "Petarung", "Pejuang", "Pelempar" };
@@ -96,6 +107,81 @@ namespace MiniBarHeroes
             BuildInventory();
             BuildFormation();
             BuildBottomRow();
+            BuildFullView();
+            BuildSealView();
+        }
+
+        public override void Hide()
+        {
+            HideFullView();
+            HideSealView();
+            base.Hide();
+        }
+
+        // ============================================================
+        //  Penjelasan Batu Segel GameDev (2026-12-02)
+        // ============================================================
+        RectTransform _sealView;
+
+        /// <summary>
+        /// Lapisan gelap seperti Gambar Penuh, tampil saat Batu Segel GameDev
+        /// diklik di Tas: batunya besar dengan sinar berputar, lalu penjelasan
+        /// bahwa batu ini tanda easter egg dari pembuat game.
+        /// </summary>
+        void BuildSealView()
+        {
+            Transform panel = Body.parent.parent;
+            Image bg = UIKit.NewSolid(panel, "BatuGameDev", new Color(0.03f, 0.09f, 0.06f, 0.985f));
+            UIKit.Stretch(bg, 5f, 5f, 5f, 5f);
+
+            Button tutup = SceneTree.Comp<Button>(bg);
+            tutup.transition = Selectable.Transition.None;
+            tutup.onClick.RemoveAllListeners();
+            tutup.onClick.AddListener(HideSealView);
+
+            Text judul = UIKit.Label(bg.transform, "Judul", "-" + GameDatabase.SealNames[(int)SealStone.GameDev] + "-",
+                                     22, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIKit.TopStretch(judul, 40f, 40f, 12f, 34f);
+            Text sub = UIKit.Label(bg.transform, "Kelas", "Tanda Easter Egg dan Hadiah Mr Rius", UITheme.FontSmall,
+                                   UITheme.Good, TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIKit.TopStretch(sub, 20f, 20f, 46f, 18f);
+
+            Button x = UIKit.TextButton(bg.transform, "X", UITheme.FontHeader, HideSealView);
+            UIKit.TopRight(x, 4f, 3f, 30f, 26f);
+
+            Image sinar = UIKit.NewImage(bg.transform, "Sinar", UISpriteFactory.Sinar(), new Color(0.75f, 1f, 0.8f, 0.45f));
+            UIKit.Place(sinar.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                        new Vector2(0f, -190f), new Vector2(300f, 300f));
+            sinar.raycastTarget = false;
+            SceneTree.Comp<PutarPelan>(sinar);
+
+            Image batu = UIKit.NewImage(bg.transform, "Batu", SpriteFactory.SealStoneIcon(SealStone.GameDev), Color.white);
+            UIKit.Place(batu.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
+                        new Vector2(0f, -190f), new Vector2(210f, 210f));
+            batu.preserveAspect = true;
+            batu.raycastTarget = false;
+            SceneTree.Comp<IdleBreath>(batu);
+
+            Text cerita = UIKit.WrapLabel(bg.transform, GameDatabase.GameDevSealStory, UITheme.FontSmall, UITheme.Text,
+                                          TextAnchor.UpperCenter);
+            cerita.fontStyle = FontStyle.Bold;
+            UIKit.Stretch(cerita, 22f, 16f, 22f, 312f);
+
+            _sealView = bg.rectTransform;
+            bg.gameObject.SetActive(false);
+        }
+
+        void ShowSealView()
+        {
+            if (_sealView == null) return;
+            AudioManager.PlayChest();
+            _sealView.SetAsLastSibling();
+            _sealView.gameObject.SetActive(true);
+        }
+
+        void HideSealView()
+        {
+            if (_sealView != null) _sealView.gameObject.SetActive(false);
         }
 
         // ============================================================
@@ -123,6 +209,7 @@ namespace MiniBarHeroes
             _capacity = UIKit.Label(Body, "", UITheme.FontSmall, UITheme.Gold,
                                     TextAnchor.MiddleRight, FontStyle.Bold);
             UIKit.TopRight(_capacity, 0f, 8f, 230f, 18f);
+            _capacityCoin = UIKit.CoinBeforeText(_capacity);
 
             Image card = UIKit.Card(Body, "HeroCard");
             UIKit.TopLeft(card, 0f, CardY, w, CardH);
@@ -134,6 +221,29 @@ namespace MiniBarHeroes
             UIKit.Stretch(_portrait, 6f, 6f, 6f, 6f);
             _portrait.preserveAspect = true;
             _portrait.raycastTarget = false;
+            SceneTree.Comp<IdleBreath>(_portrait);
+
+            // Mengeklik potret membuka gambar penuh pahlawan, seperti di Taskbar Heroes.
+            Button lihat = SceneTree.Comp<Button>(frame);
+            lihat.targetGraphic = frame;
+            lihat.transition = Selectable.Transition.ColorTint;
+            ColorBlock cb = lihat.colors;
+            cb.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f);
+            cb.pressedColor     = new Color(0.8f, 0.8f, 0.8f, 1f);
+            lihat.colors = cb;
+            lihat.onClick.RemoveAllListeners();
+            lihat.onClick.AddListener(delegate { AudioManager.PlayClick(); ShowFullView(); });
+            HoverInfo.Attach(frame.gameObject, "Gambar Penuh", UITheme.Gold,
+                             "Klik untuk melihat gambar penuh pahlawan ini.");
+
+            // Tombol KISAH (2026-12-02): membuka Ensiklopedia pada gambar berdiri
+            // pahlawan ini; klik dua kali gambarnya untuk membaca kisahnya.
+            Button kisah = UIKit.TextButton(frame.transform, "KISAH", UITheme.FontTiny,
+                                            delegate { App.BukaKisahPahlawan(Profile.heroes[_heroIndex].Klass); });
+            UIKit.Place((RectTransform)kisah.transform, new Vector2(0f, 0f), new Vector2(0f, 0f),
+                        new Vector2(0f, 0f), new Vector2(6f, 6f), new Vector2(62f, 22f));
+            HoverInfo.Attach(kisah.gameObject, "Kisah Pahlawan", UITheme.Gold,
+                             "Buka gambar dan kisah pahlawan ini di Ensiklopedia.");
 
             float infoW = w - InfoX - Box - 24f;
 
@@ -146,8 +256,15 @@ namespace MiniBarHeroes
             UIKit.TopLeft(_heroLevel, InfoX, 32f, infoW, 38f);
 
             _expTrack = UIKit.NewImage(card.transform, "ExpTrack", UISpriteFactory.BarTrack(), Color.white);
-            UIKit.TopLeft(_expTrack, InfoX, 74f, infoW, 8f);
+            // Bilah bergeser ke kanan memberi tempat bola Pengalaman di depannya.
+            UIKit.MoveTopLeft(_expTrack, new Rect(InfoX, 74f, infoW, 8f), InfoX + 19f, 74f, infoW - 19f, 8f);
             _expBar = UIKit.ProgressBar(_expTrack.transform, UITheme.BarExp);
+
+            Image orb = UIKit.NewImage(_expTrack.transform, "IkonPengalaman", SpriteFactory.ExpIcon(), Color.white);
+            UIKit.Place(orb.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(1f, 0.5f),
+                        new Vector2(-3f, 0f), new Vector2(16f, 16f));
+            orb.preserveAspect = true;
+            orb.raycastTarget = false;
 
             _expText = UIKit.Label(card.transform, "", UITheme.FontTiny, UITheme.TextFaint);
             UIKit.TopLeft(_expText, InfoX, 86f, infoW, 16f);
@@ -172,6 +289,11 @@ namespace MiniBarHeroes
                 pick.targetGraphic = box;
                 pick.transition = Selectable.Transition.None;
                 pick.onClick.AddListener(delegate { SelectEquipped(slotIndex); });
+
+                // Perlengkapan bisa diseret dari Tas ke slot ini, dan dari slot ini kembali ke Tas.
+                SceneTree.Comp<ItemDropTarget>(box).Terima = delegate (ItemDrag d) { return PasangLewatSeret(d, slotIndex); };
+                _slotDrag[s] = SceneTree.Comp<ItemDrag>(box);
+                _slotDrag[s].FromSlot = slotIndex;
 
                 _slotIcon[s] = UIKit.NewImage(box.transform, "Icon", null, Color.white);
                 UIKit.Stretch(_slotIcon[s], 5f, 5f, 5f, 9f);
@@ -219,6 +341,74 @@ namespace MiniBarHeroes
         }
 
         // ============================================================
+        //  Gambar penuh pahlawan
+        // ============================================================
+
+        /// <summary>
+        /// Lapisan gelap yang menutupi seluruh jendela Pahlawan: nama pahlawan
+        /// sebagai judul, kelas dan keterangannya, lalu gambar full render besar
+        /// yang bernapas pelan. Ditutup dengan tombol X atau klik di mana saja.
+        /// Dibuat paling akhir supaya berada di atas baris lambang menu.
+        /// </summary>
+        void BuildFullView()
+        {
+            // Proyek memakai ruang warna linear, jadi sisa 1,5% tulisan terang di
+            // bawahnya masih tampak sekitar 15%: kira-kira sepekat pratinjau.
+            Transform panel = Body.parent.parent;     // Body -> BodyArea -> Panel
+            Image bg = UIKit.NewSolid(panel, "GambarPenuh", new Color(0.05f, 0.055f, 0.08f, 0.985f));
+            UIKit.Stretch(bg, 5f, 5f, 5f, 5f);
+
+            Button tutup = SceneTree.Comp<Button>(bg);
+            tutup.transition = Selectable.Transition.None;
+            tutup.onClick.RemoveAllListeners();
+            tutup.onClick.AddListener(HideFullView);
+
+            _fullTitle = UIKit.Label(bg.transform, "Judul", "", 26, Color.white,
+                                     TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIKit.TopStretch(_fullTitle, 40f, 40f, 12f, 34f);
+
+            _fullClass = UIKit.Label(bg.transform, "Kelas", "", UITheme.FontSmall, UITheme.Gold,
+                                     TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIKit.TopStretch(_fullClass, 20f, 20f, 48f, 18f);
+
+            _fullDesc = UIKit.WrapLabel(bg.transform, "", UITheme.FontSmall, UITheme.Text, TextAnchor.UpperCenter);
+            _fullDesc.fontStyle = FontStyle.Bold;
+            UIKit.TopStretch(_fullDesc, 22f, 22f, 70f, 62f);
+
+            // Letaknya sama dengan tombol X jendela di bawahnya.
+            Button x = UIKit.TextButton(bg.transform, "X", UITheme.FontHeader, HideFullView);
+            UIKit.TopRight(x, 4f, 3f, 30f, 26f);
+
+            _fullImage = UIKit.NewImage(bg.transform, "Gambar", null, Color.white);
+            UIKit.Stretch(_fullImage, 16f, 14f, 16f, 134f);
+            _fullImage.preserveAspect = true;
+            _fullImage.raycastTarget = false;
+            SceneTree.Comp<IdleBreath>(_fullImage);
+
+            _fullView = bg.rectTransform;
+            bg.gameObject.SetActive(false);
+        }
+
+        void ShowFullView()
+        {
+            HeroSave hs = Profile.heroes[_heroIndex];
+            HeroDef def = GameDatabase.Hero(hs.Klass);
+
+            _fullTitle.text   = "-" + def.Name + "-";
+            _fullClass.text   = def.ClassName;
+            _fullDesc.text    = def.Description;
+            _fullImage.sprite = SpriteFactory.FullRender(hs.Klass);
+
+            _fullView.SetAsLastSibling();
+            _fullView.gameObject.SetActive(true);
+        }
+
+        void HideFullView()
+        {
+            if (_fullView != null) _fullView.gameObject.SetActive(false);
+        }
+
+        // ============================================================
         //  Tas
         // ============================================================
         void BuildInventory()
@@ -242,12 +432,34 @@ namespace MiniBarHeroes
             // Buka Semua Peti menjadi lambang peti di baris penyaring.
             _openAllButton = UIKit.IconButton(_invPanel, "BukaPeti", SpriteFactory.Chest(ChestType.Biasa),
                                               "Buka Semua Peti",
-                                              "Membuka seluruh Peti Harta di dalam tas sekaligus.",
+                                              "Buka semua Peti Harta di Tas sekaligus.",
                                               delegate { OpenAllChests(); }, 5f);
             UIKit.TopLeft(_openAllButton, sortX - Icon - 12f, 0f, Icon, Icon);
 
+            // Penanda peti (2026-11-06): lencana merah berisi jumlah peti di sudut
+            // tombol, dan hitung mundur buka otomatis tepat di atasnya.
+            _petiLencana = UIKit.NewImage(_openAllButton.transform, "Lencana", UISpriteFactory.Circle(), UITheme.Bad);
+            UIKit.Place(_petiLencana.rectTransform, new Vector2(1f, 1f), new Vector2(1f, 1f), new Vector2(0.5f, 0.5f),
+                        new Vector2(-3f, -3f), new Vector2(18f, 18f));
+            _petiLencana.raycastTarget = false;
+            _petiJumlah = UIKit.Label(_petiLencana.transform, "Jumlah", "", UITheme.FontTiny, Color.white,
+                                      TextAnchor.MiddleCenter, FontStyle.Bold);
+            UIKit.Stretch(_petiJumlah, 0f, 0f, 0f, 0f);
+
+            const float HitungW = 132f;
+            _petiHitungKotak = UIKit.NewImage(_invPanel, "HitungPeti", UISpriteFactory.HudStrip(), Color.white);
+            UIKit.TopLeft(_petiHitungKotak, sortX - Icon - 12f + Icon * 0.5f - HitungW * 0.5f, -20f, HitungW, 17f);
+            _petiHitungKotak.raycastTarget = false;
+            _petiHitung = UIKit.Label(_petiHitungKotak.transform, "Tulisan", "", UITheme.FontTiny, UITheme.Gold,
+                                      TextAnchor.MiddleCenter);
+            UIKit.Stretch(_petiHitung, 2f, 0f, 2f, 0f);
+
             Image gridCard = UIKit.Card(_invPanel, "GridCard");
             UIKit.TopLeft(gridCard, 0f, Icon + 6f, w, PanelH - Icon - 6f);
+
+            // Bidang Tas menerima barang yang dilepas di luar petak: perlengkapan
+            // dari slot pahlawan dilepas, barang Tas pindah ke urutan paling akhir.
+            SceneTree.Comp<ItemDropTarget>(gridCard).Terima = delegate (ItemDrag d) { return LepasDiTas(d, 0); };
 
             ScrollRect sr = UIKit.GridList(gridCard.transform, out _grid,
                                            new Vector2(Cell, Cell), new Vector2(CellGap, CellGap),
@@ -259,8 +471,16 @@ namespace MiniBarHeroes
             _grid.sizeDelta = new Vector2(0f, _grid.sizeDelta.y);
             _grid.anchoredPosition = Vector2.zero;
 
+            // Isi tas selalu dimulai dari kiri atas, juga ketika penyaring hanya
+            // menyisakan satu barang. Sisa lebar dibagi rata ke kiri dan kanan
+            // supaya keenam kolom tetap berada di tengah bingkai.
             GridLayoutGroup layout = _grid.GetComponent<GridLayoutGroup>();
-            if (layout != null) layout.childAlignment = TextAnchor.UpperCenter;
+            if (layout != null)
+            {
+                int side = Mathf.Max(4, Mathf.FloorToInt((w - (Columns * Cell + (Columns - 1) * CellGap)) * 0.5f));
+                layout.padding = new RectOffset(side, side, 4, 4);
+                layout.childAlignment = TextAnchor.UpperLeft;
+            }
         }
 
         // ============================================================
@@ -383,7 +603,7 @@ namespace MiniBarHeroes
             // Barisan di arena langsung ikut berubah, tidak menunggu tahap berikutnya.
             if (App.Battle != null) App.Battle.ApplyFormation();
 
-            App.Toast("Formasi diperbarui. Pahlawan langsung berpindah posisi.", UITheme.Good);
+            App.Toast("Formasi berubah. Pahlawan langsung pindah posisi.", UITheme.Good);
             Refresh();
         }
 
@@ -397,7 +617,7 @@ namespace MiniBarHeroes
             _viewTabs = new Button[ViewNames.Length];
             string[] viewInfo =
             {
-                "Seluruh barang yang dimiliki, ditampilkan sebagai kisi lambang.",
+                "Semua barang yang dimiliki.",
                 "Urutan barisan ketiga pahlawan di arena."
             };
             for (int i = 0; i < ViewNames.Length; i++)
@@ -455,7 +675,7 @@ namespace MiniBarHeroes
             HeroSave hs = Profile.heroes[_heroIndex];
             HeroDef def = GameDatabase.Hero(hs.Klass);
 
-            _portrait.sprite = SpriteFactory.Hero(hs.Klass);
+            _portrait.sprite = SpriteFactory.FullRender(hs.Klass);
             _heroName.text   = def.Name;
             _heroLevel.text  = def.ClassName + "\nTingkat " + hs.Level + " / " + GameConfig.MaxHeroLevel;
 
@@ -466,7 +686,7 @@ namespace MiniBarHeroes
             // Kata "Pengalaman" cukup muncul pada keterangan saat disorot,
             // supaya barisnya tidak melebar sampai tertutup kolom slot.
             _expText.text = hs.Level >= GameConfig.MaxHeroLevel
-                          ? "Tingkat maksimum"
+                          ? "Tingkat tertinggi"
                           : UIKit.FormatNumber((long)(hs.exp - cum)) + " / " +
                             UIKit.FormatNumber((long)need);
 
@@ -477,9 +697,9 @@ namespace MiniBarHeroes
 
             HoverInfo.Attach(_expTrack.gameObject, "Pengalaman", UITheme.Info,
                 hs.Level >= GameConfig.MaxHeroLevel
-                    ? "Tingkat maksimum sudah tercapai."
+                    ? "Sudah di tingkat tertinggi."
                     : UIKit.FormatNumber((long)(hs.exp - cum)) + " / " +
-                      UIKit.FormatNumber((long)need) + " menuju tingkat berikutnya.");
+                      UIKit.FormatNumber((long)need) + " untuk naik tingkat.");
         }
 
         void RefreshSlots()
@@ -504,10 +724,13 @@ namespace MiniBarHeroes
                 if (UIKit.TileSprite(it) != null) UIKit.SetIconInset(_slotIcon[s], 2f, 2f, 2f, 2f);
                 else                              UIKit.SetIconInset(_slotIcon[s], 5f, 5f, 5f, 9f);
 
+                _slotDrag[s].Uid  = it != null ? it.uid : 0;
+                _slotDrag[s].Item = it;
+
                 if (it == null)
                     HoverInfo.Attach(_slotBox[s].gameObject, GameDatabase.EquipName(slot, k),
                                      UITheme.TextDim,
-                                     "Slot masih kosong. Pilih perlengkapan dari Tas lalu tekan PASANG.");
+                                     "Masih kosong. Pilih perlengkapan dari Tas, lalu tekan PASANG.");
                 else
                     HoverInfo.Attach(_slotBox[s].gameObject, it.DisplayName(), it.TierColor(),
                                      it.Tooltip());
@@ -525,10 +748,11 @@ namespace MiniBarHeroes
         void RefreshCapacity()
         {
             bool full = Profile.InventoryFull;
-            _capacity.text  = "Emas " + UIKit.FormatNumber(Profile.gold) + "   " +
+            _capacity.text  = "Emas " + UIKit.FormatGold(Profile.gold) + "   " +
                               Profile.inventory.Count + "/" + GameConfig.InventoryCapacity +
                               (full ? " PENUH" : "");
             _capacity.color = full ? UITheme.Bad : UITheme.Gold;
+            UIKit.FollowText(_capacityCoin, _capacity);
         }
 
         // ── Tas ─────────────────────────────────────────────────────
@@ -552,6 +776,8 @@ namespace MiniBarHeroes
             App.SaveNow();
             Refresh();
         }
+        // Catatan: dari urutan seretan (SortManual), menekan tombol urutkan mana
+        // pun kembali mengurutkan menurut tombol itu, mulai dari arah menurun.
 
         bool PassesFilter(ItemInstance it)
         {
@@ -582,6 +808,9 @@ namespace MiniBarHeroes
             int mode = Profile.settings.invSort;
             bool asc = Profile.settings.invSortAscending;
 
+            // Urutan hasil seretan pemain ditampilkan apa adanya.
+            if (mode == PlayerProfile.SortManual) return list;
+
             list.Sort(delegate (ItemInstance a, ItemInstance b)
             {
                 return PlayerProfile.CompareForSort(a, b, mode, asc);
@@ -594,14 +823,7 @@ namespace MiniBarHeroes
             ApplyIconTabState(_filterTabs, Profile.settings.invFilter);
             ApplyIconTabState(_sortTabs, Profile.settings.invSort);
 
-            int chests = Profile.CountChests();
-
-            Image chestGlyph = UIKit.Glyph(_openAllButton);
-            if (chestGlyph != null)
-                chestGlyph.color = chests > 0 ? Color.white : new Color(1f, 1f, 1f, 0.3f);
-            UIKit.SetIconInfo(_openAllButton, "Buka Semua Peti",
-                              chests > 0 ? "Membuka " + chests + " Peti Harta di dalam tas sekaligus."
-                                         : "Tidak ada Peti Harta di dalam tas.");
+            RefreshPeti();
 
             UIKit.ClearChildren(_grid);
             List<ItemInstance> items = VisibleItems();
@@ -617,9 +839,22 @@ namespace MiniBarHeroes
 
                 Button b = SceneTree.Comp<Button>(cell);
                 b.targetGraphic = cell;
-                b.onClick.AddListener(delegate { _selectedUid = uid; Refresh(); });
+                bool permanen = it.Permanen;
+                b.onClick.AddListener(delegate
+                {
+                    _selectedUid = uid;
+                    Refresh();
+                    // Batu Segel GameDev menampilkan penjelasan easter egg hanya
+                    // setelah Mr Rius dikalahkan; sebelum itu seperti Batu Segel biasa.
+                    if (permanen && Profile.mrRiusKalah) ShowSealView();
+                });
 
-                HoverInfo.Attach(cell.gameObject, it.DisplayName(), it.TierColor(), it.Tooltip());
+                HoverInfo.Attach(cell.gameObject, it.DisplayName(), it.TierColor(), it.Tooltip(Profile.mrRiusKalah));
+
+                ItemDrag drag = cell.gameObject.AddComponent<ItemDrag>();
+                drag.Uid  = uid;
+                drag.Item = it;
+                cell.gameObject.AddComponent<ItemDropTarget>().Terima = delegate (ItemDrag d) { return LepasDiTas(d, uid); };
             }
 
             // Sisa kapasitas digambar sebagai kotak kosong agar terlihat jelas.
@@ -633,6 +868,112 @@ namespace MiniBarHeroes
                     cell.color = new Color(1f, 1f, 1f, 0.4f);
                 }
             }
+        }
+
+        /// <summary>
+        /// Penanda peti: tombol Buka Semua Peti menyala selama ada peti, lencana
+        /// menunjukkan jumlahnya, dan tulisan di atasnya menghitung mundur sampai
+        /// peti berikutnya terbuka sendiri. Dipanggil juga dari GameApp setiap
+        /// seperempat detik selama jendela ini terbuka.
+        /// </summary>
+        public void RefreshPeti()
+        {
+            if (_openAllButton == null) return;
+            int chests = Profile.CountChests();
+
+            UIKit.SetIconActive(_openAllButton, chests > 0);
+            Image glyph = UIKit.Glyph(_openAllButton);
+            if (glyph != null && chests == 0) glyph.color = new Color(1f, 1f, 1f, 0.3f);
+            UIKit.SetIconInfo(_openAllButton, "Buka Semua Peti",
+                              chests > 0 ? "Buka " + chests + " Peti Harta di Tas sekaligus. Peti yang tidak " +
+                                           "dibuka terbuka sendiri " + Mathf.RoundToInt(GameApp.PetiOtomatisDetik) +
+                                           " detik setelah didapat."
+                                         : "Tidak ada Peti Harta di Tas.");
+
+            _petiLencana.gameObject.SetActive(chests > 0);
+            _petiJumlah.text = chests > 99 ? "99+" : chests.ToString();
+
+            float sisa = App.PetiOtomatisSisa;
+            bool hitung = chests > 0 && sisa >= 0f;
+            _petiHitungKotak.gameObject.SetActive(hitung && _tab == Tab.Inventory);
+            if (hitung) _petiHitung.text = "Buka otomatis " + Mathf.Max(1, Mathf.CeilToInt(sisa)) + " dtk";
+        }
+
+        // ── Seret barang ────────────────────────────────────────────
+        /// <summary>
+        /// Barang dilepas di Tas: di atas petak targetUid, atau di bidang kosong
+        /// bila targetUid 0. Perlengkapan dari slot pahlawan dilepas; barang Tas
+        /// pindah ke tempat itu, dan Tas memakai urutan buatan pemain sampai
+        /// tombol urutkan ditekan lagi.
+        /// </summary>
+        bool LepasDiTas(ItemDrag d, int targetUid)
+        {
+            ItemInstance it = Profile.FindItem(d.Uid);
+            if (it == null) return false;
+
+            if (d.FromSlot >= 0)
+            {
+                if (!Profile.IsEquipped(it.uid)) return false;
+                _selectedUid = it.uid;
+                DoMainAction();
+                return true;
+            }
+
+            if (targetUid == d.Uid) return false;
+            PindahUrutan(d.Uid, targetUid);
+            return true;
+        }
+
+        void PindahUrutan(int uid, int targetUid)
+        {
+            // Urutan yang sedang terlihat dijadikan urutan tetap lebih dulu,
+            // supaya barang lain tidak ikut berpindah tempat.
+            if (Profile.settings.invSort != PlayerProfile.SortManual)
+            {
+                Profile.SortInventory();
+                Profile.settings.invSort = PlayerProfile.SortManual;
+            }
+
+            List<ItemInstance> inv = Profile.inventory;
+            int from = inv.FindIndex(delegate (ItemInstance x) { return x.uid == uid; });
+            if (from < 0) return;
+            ItemInstance item = inv[from];
+            inv.RemoveAt(from);
+
+            int to = targetUid == 0 ? inv.Count : inv.FindIndex(delegate (ItemInstance x) { return x.uid == targetUid; });
+            if (to < 0) to = inv.Count;
+            // Diseret ke belakang: barang ditaruh sesudah petak tujuan.
+            if (targetUid != 0 && to >= from) to++;
+            inv.Insert(Mathf.Clamp(to, 0, inv.Count), item);
+
+            _selectedUid = uid;
+            App.SaveNow();
+            Refresh();
+        }
+
+        /// <summary>Perlengkapan dari Tas dilepas di slot pahlawan: dipasang seperti tombol PASANG.</summary>
+        bool PasangLewatSeret(ItemDrag d, int slotIndex)
+        {
+            if (d.FromSlot >= 0) return false;
+            ItemInstance it = Profile.FindItem(d.Uid);
+            if (it == null) return false;
+
+            HeroClass k = Profile.heroes[_heroIndex].Klass;
+            string tolak = null;
+            if (it.Kind != ItemKind.Equipment)      tolak = it.DisplayName() + " tidak bisa dipasang pada pahlawan.";
+            else if ((int)it.Slot != slotIndex)     tolak = it.DisplayName() + " bukan untuk slot " +
+                                                            GameDatabase.EquipName((EquipSlot)slotIndex, k) + ".";
+            else if (!it.UsableBy(k))               tolak = it.DisplayName() + " tidak bisa dipakai " +
+                                                            GameDatabase.Hero(k).Name + ".";
+            if (tolak != null)
+            {
+                App.Toast(tolak, UITheme.Bad);
+                return false;
+            }
+
+            _selectedUid = it.uid;
+            DoMainAction();
+            return true;
         }
 
         // ── Baris bawah ─────────────────────────────────────────────
@@ -664,14 +1005,20 @@ namespace MiniBarHeroes
 
             // Konfirmasi jual berlaku untuk satu tumpukan saja.
             if (_sellArmed != 0 && _sellArmed != it.uid) _sellArmed = 0;
-            HoverInfo.Attach(_actFrame.gameObject, it.DisplayName(), it.TierColor(), it.Tooltip());
+            HoverInfo.Attach(_actFrame.gameObject, it.DisplayName(), it.TierColor(), it.Tooltip(Profile.mrRiusKalah));
 
             bool isChest    = it.Kind == ItemKind.PetiHarta;
             bool isEquip    = it.Kind == ItemKind.Equipment;
             bool isEquipped = Profile.IsEquipped(it.uid);
             HeroClass k     = Profile.heroes[_heroIndex].Klass;
 
-            if (isChest)
+            if (it.Permanen)
+            {
+                // Tombol LIHAT baru ada setelah Mr Rius dikalahkan.
+                _actionMain.gameObject.SetActive(Profile.mrRiusKalah);
+                UIKit.SetButtonCaption(_actionMain, "LIHAT");
+            }
+            else if (isChest)
             {
                 _actionMain.gameObject.SetActive(true);
                 UIKit.SetButtonCaption(_actionMain, "BUKA");
@@ -691,7 +1038,7 @@ namespace MiniBarHeroes
                 _actionMain.gameObject.SetActive(false);
             }
 
-            _actionSell.gameObject.SetActive(!isChest && !isEquipped);
+            _actionSell.gameObject.SetActive(!isChest && !isEquipped && !it.Permanen);
             if (_sellArmed == it.uid)
             {
                 UIKit.SetButtonCaption(_actionSell, "YAKIN?");
@@ -710,6 +1057,7 @@ namespace MiniBarHeroes
             ItemInstance it = Profile.FindItem(_selectedUid);
             if (it == null) return;
 
+            if (it.Permanen) { if (Profile.mrRiusKalah) ShowSealView(); return; }
             if (it.Kind == ItemKind.PetiHarta) { OpenChest(it); return; }
             if (it.Kind != ItemKind.Equipment) return;
 
@@ -813,9 +1161,14 @@ namespace MiniBarHeroes
         {
             ItemInstance it = Profile.FindItem(_selectedUid);
             if (it == null || it.Kind == ItemKind.PetiHarta) return;
+            if (it.Permanen)
+            {
+                App.Toast(it.DisplayName() + " tidak bisa dijual.", UITheme.Bad);
+                return;
+            }
             if (Profile.IsEquipped(it.uid))
             {
-                App.Toast("Lepas barang dari pahlawan terlebih dahulu.", UITheme.Bad);
+                App.Toast("Lepas dulu barang dari pahlawan.", UITheme.Bad);
                 return;
             }
 

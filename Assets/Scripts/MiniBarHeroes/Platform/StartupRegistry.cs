@@ -95,7 +95,7 @@ namespace MiniBarHeroes
                     string exe = ExePath();
                     if (string.IsNullOrEmpty(exe) || !File.Exists(exe))
                     {
-                        message = "Berkas permainan tidak ditemukan.";
+                        message = "Berkas game tidak ditemukan.";
                         return false;
                     }
 
@@ -108,13 +108,13 @@ namespace MiniBarHeroes
                 else
                 {
                     if (File.Exists(path)) File.Delete(path);
-                    message = "Peluncuran otomatis dimatikan.";
+                    message = "Game tidak lagi berjalan otomatis saat Windows menyala.";
                 }
                 return true;
             }
             catch (Exception e)
             {
-                message = "Gagal mengubah pengaturan startup: " + e.Message;
+                message = "Gagal mengubah pengaturan: " + e.Message;
                 return false;
             }
 #endif

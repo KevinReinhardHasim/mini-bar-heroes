@@ -163,7 +163,22 @@ namespace MiniBarHeroes
             p.RestackAll();
 
             if (p.settings == null) p.settings = new GameSettings();
+
+            // Ensiklopedia dan easter egg GameDev (2026-12-02): simpanan lama
+            // belum punya catatan koleksi Batu Magis, jadi diisi dari batu yang
+            // sedang dimiliki; status Batu Segel GameDev dan tema ikut dirapikan.
+            if (p.gemDitemukan == null || p.gemDitemukan.Length != PlayerProfile.TotalJenisGem)
+            {
+                bool[] lama = p.gemDitemukan;
+                p.gemDitemukan = new bool[PlayerProfile.TotalJenisGem];
+                if (lama != null)
+                    for (int i = 0; i < Mathf.Min(lama.Length, p.gemDitemukan.Length); i++)
+                        p.gemDitemukan[i] = lama[i];
+            }
+            p.CatatSemuaGem();
+            p.RapikanRahasia();
             p.settings.displayScale = GameConfig.ClampDisplayScale(p.settings.displayScale);
+            p.settings.ketebalanArena = GameConfig.RapikanKetebalan(p.settings.ketebalanArena);
             if (p.settings.windowPosScale >= 0)
                 p.settings.windowPosScale = GameConfig.ClampDisplayScale(p.settings.windowPosScale);
             if (p.nextUid < 1) p.nextUid = 1;

@@ -30,6 +30,7 @@ namespace MiniBarHeroes
         bool _listOpen;
 
         Text _modeInfo, _goldText;
+        Image _goldCoin;
 
         // Penyaring daftar
         int _rarityFilter = -1;              // -1 = semua kelangkaan
@@ -46,6 +47,14 @@ namespace MiniBarHeroes
         readonly bool[] _sellTier = new bool[5];
         int _sellArmed;                      // 0 = belum, 1 = tercentang, 2 = semua
 
+        // Pesan Kubus ditulis di papan kendali, dekat tombol yang ditekan,
+        // bukan di pesan singkat sisi kiri layar yang jauh dari tombolnya.
+        string _note;
+        Color  _noteColor;
+        float  _noteUntil;
+        bool   _refreshing;
+        const float NoteSeconds = 5f;
+
         static readonly string[] KindNames =
         { "Semua Jenis", "Senjata", "Pelindung", "Batu Magis", "Barang Kunci" };
 
@@ -54,10 +63,10 @@ namespace MiniBarHeroes
 
         static readonly string[] KindInfo =
         {
-            "Menampilkan seluruh jenis barang.",
+            "Tampilkan semua jenis barang.",
             "Hanya senjata.",
             "Hanya Batok, Goni, Sarung Tangan, dan Tarumpah.",
-            "Hanya Batu Magis untuk disematkan.",
+            "Hanya Batu Magis.",
             "Hanya Batu Segel dan Peti Harta."
         };
 
@@ -65,7 +74,7 @@ namespace MiniBarHeroes
         { "Semua", "Umum", "Langka", "Unik", "Mistis", "Legenda" };
 
         static readonly string[] ModeNames =
-        { "Penggabungan", "Peleburan", "Penyematan", "Pelepasan" };
+        { "Gabung", "Jual", "Pasang Batu", "Lepas Batu" };
 
         // Tata letak, dalam satuan bidang rancangan 356 x 486.
         const float DropW = 206f, DropH = 32f, ModeRowH = 34f;
@@ -88,11 +97,15 @@ namespace MiniBarHeroes
             _goldText = UIKit.Label(Body, "", UITheme.FontSmall, UITheme.Gold,
                                     TextAnchor.MiddleRight, FontStyle.Bold);
             UIKit.TopRight(_goldText, 0f, 8f, w - DropW - 8f, 18f);
+            _goldCoin = UIKit.CoinBeforeText(_goldText);
 
             BuildFilterRow();
 
             Image top = UIKit.Card(Body, "ModeBoard");
             UIKit.TopLeft(top, 0f, TopY, w, TopH);
+
+            // Barang dari Tas jendela Pahlawan bisa diseret ke bidang ini.
+            SceneTree.Comp<ItemDropTarget>(top).Terima = TerimaSeret;
             _topContent = UIKit.NewRect(top.transform, "Isi");
             UIKit.Stretch(_topContent, 0f, 0f, 0f, 0f);
 
@@ -102,7 +115,8 @@ namespace MiniBarHeroes
             UIKit.Stretch((RectTransform)sr.transform, 4f, 4f, 4f, 4f);
 
             Image infoBox = UIKit.Slot(Body, "ModeInfo");
-            UIKit.TopLeft(infoBox, 0f, InfoY, w, InfoH);
+            // Keterangan Gabung butuh empat baris; ruang kosong di bawah bidang masih cukup.
+            UIKit.MoveTopLeft(infoBox, new Rect(0f, InfoY, w, InfoH), 0f, InfoY, w, InfoH + 16f);
             _modeInfo = UIKit.WrapLabel(infoBox.transform, "", UITheme.FontSmall, UITheme.Text,
                                         TextAnchor.MiddleCenter);
             UIKit.Stretch(_modeInfo, 10f, 4f, 10f, 4f);
@@ -180,17 +194,17 @@ namespace MiniBarHeroes
             {
                 case Mode.Synthesis:
                     return "Gabungkan " + GameConfig.SynthesisInputCount +
-                           " barang berkelangkaan sama menjadi satu barang satu tingkat lebih tinggi. " +
-                           "Perlengkapan tidak dapat digabung bersama Batu Magis.";
+                           " barang dengan kelangkaan sama menjadi 1 barang yang setingkat lebih tinggi. " +
+                           "Perlengkapan tidak bisa dicampur dengan Batu Magis.";
                 case Mode.Alchemy:
-                    return "Jual barang menjadi Emas, satu per satu atau sekaligus menurut tingkat " +
-                           "kelangkaan. Batu Segel ikut dapat dijual; Peti Harta tidak bernilai jual.";
+                    return "Jual barang untuk mendapat Emas, satu per satu atau sekaligus per " +
+                           "kelangkaan. Batu Segel bisa dijual, Peti Harta tidak.";
                 case Mode.Decoration:
-                    return "Sematkan sebuah Batu Magis ke salah satu dari " + GameConfig.GemSlotsPerEquip +
-                           " slot dekorasi perlengkapan untuk menambah statusnya.";
+                    return "Pasang Batu Magis pada salah satu dari " + GameConfig.GemSlotsPerEquip +
+                           " tempat di perlengkapan untuk menambah kekuatannya.";
                 default:
-                    return "Lepaskan Batu Magis dari perlengkapan dengan membayar Emas. Batu Magis yang " +
-                           "dilepas hilang dan tidak kembali ke Tas.";
+                    return "Bayar Emas untuk melepas Batu Magis dari perlengkapan. Batu yang " +
+                           "dilepas hilang, tidak kembali ke Tas.";
             }
         }
 
@@ -205,8 +219,8 @@ namespace MiniBarHeroes
             {
                 int value = i - 1;               // -1 = semua kelangkaan
                 string info = value < 0
-                    ? "Menampilkan seluruh tingkat kelangkaan."
-                    : "Hanya barang bertingkat " + RarityFilterNames[i] + ".";
+                    ? "Tampilkan semua kelangkaan."
+                    : "Hanya barang " + RarityFilterNames[i] + ".";
 
                 Button b = UIKit.IconButton(Body, "Kelangkaan" + i,
                                             SpriteFactory.Ui(value < 0 ? UiIcon.Semua : UiIcon.Tingkat),
@@ -284,18 +298,79 @@ namespace MiniBarHeroes
                 g.color = _rarityFilter == i - 1 ? c : new Color(c.r, c.g, c.b, 0.55f);
             }
 
-            _goldText.text = "Emas " + UIKit.FormatNumber(Profile.gold);
+            _goldText.text = "Emas " + UIKit.FormatGold(Profile.gold);
+            UIKit.FollowText(_goldCoin, _goldText);
 
             UIKit.ClearChildren(_topContent);
             UIKit.ClearChildren(_listContent);
 
-            switch (_mode)
+            _refreshing = true;
+            try
             {
-                case Mode.Synthesis:  BuildSynthesis();  break;
-                case Mode.Alchemy:    BuildAlchemy();    break;
-                case Mode.Decoration: BuildDecoration(); break;
-                default:              BuildRemoval();    break;
+                switch (_mode)
+                {
+                    case Mode.Synthesis:  BuildSynthesis();  break;
+                    case Mode.Alchemy:    BuildAlchemy();    break;
+                    case Mode.Decoration: BuildDecoration(); break;
+                    default:              BuildRemoval();    break;
+                }
             }
+            finally
+            {
+                _refreshing = false;
+            }
+        }
+
+        // ============================================================
+        //  Pesan di papan kendali
+        // ============================================================
+        void Note(string message, Color color)
+        {
+            _note      = message;
+            _noteColor = color;
+            _noteUntil = Time.unscaledTime + NoteSeconds;
+            if (!_refreshing && Visible) Refresh();
+            if (App != null) App.StartCoroutine(ClearNoteLater(_noteUntil));
+        }
+
+        System.Collections.IEnumerator ClearNoteLater(float until)
+        {
+            yield return new WaitForSecondsRealtime(NoteSeconds + 0.05f);
+            if (Mathf.Approximately(_noteUntil, until))
+            {
+                _note = null;
+                if (Visible) Refresh();
+            }
+        }
+
+        bool NoteActive
+        {
+            get { return !string.IsNullOrEmpty(_note) && Time.unscaledTime < _noteUntil; }
+        }
+
+        /// <summary>Kotak pesan berlatar warna pesannya, di tempat kosong papan kendali.</summary>
+        void NoteBox(string message, Color color, float x, float y, float w, float h)
+        {
+            Image box = UIKit.NewImage(_topContent, "Pesan", UISpriteFactory.Solid(),
+                                       Color.Lerp(new Color(0.05f, 0.04f, 0.04f, 0.95f), color, 0.42f));
+            UIKit.TopLeft(box, x, y, w, h);
+            box.raycastTarget = false;
+            Text t = UIKit.WrapLabel(box.transform, message, UITheme.FontTiny, Color.white, TextAnchor.MiddleLeft);
+            t.fontStyle = FontStyle.Bold;
+            UIKit.Stretch(t, 6f, 2f, 4f, 2f);
+            t.raycastTarget = false;
+            // Pesan panjang dikecilkan agar tetap muat di kotaknya.
+            t.resizeTextForBestFit = true;
+            t.resizeTextMinSize = 8;
+            t.resizeTextMaxSize = UITheme.FontTiny;
+        }
+
+        /// <summary>Menggambar pesan terakhir bila masih berlaku. Mengembalikan true bila tergambar.</summary>
+        bool DrawNote(float x, float y, float w, float h)
+        {
+            if (!NoteActive) return false;
+            NoteBox(_note, _noteColor, x, y, w, h);
+            return true;
         }
 
         // ============================================================
@@ -315,6 +390,7 @@ namespace MiniBarHeroes
             icon.preserveAspect = true;
             icon.raycastTarget = false;
             if (it == null) icon.color = new Color(1f, 1f, 1f, 0.12f);
+            UIKit.OwnerBadge(slot.transform, it);
 
             if (it != null) HoverInfo.Attach(slot.gameObject, it.DisplayName(), it.TierColor(), it.Tooltip());
             return slot;
@@ -370,10 +446,12 @@ namespace MiniBarHeroes
                     X, 8f, W, 18f, UITheme.FontSmall, UITheme.Gold, true);
 
             string info;
+            string costLine = null;
             Color infoColor;
+            long shortfall = 0;
             if (picks.Count == 0)
             {
-                info = "Pilih 6 barang berkelangkaan sama dari daftar di bawah.";
+                info = "Pilih 6 barang dengan kelangkaan sama dari daftar di bawah.";
                 infoColor = UITheme.TextDim;
             }
             else if (!ok && !string.IsNullOrEmpty(reason))
@@ -384,18 +462,44 @@ namespace MiniBarHeroes
             else
             {
                 Rarity tier = picks[0].Tier;
+                long cost = LootSystem.SynthesisCost(tier);
+                if (ok && Profile.gold < cost) shortfall = cost - Profile.gold;
+
+                // Bila Emas kurang, baris biaya ditulis merah beserta Emas yang dimiliki.
+                costLine = "Biaya " + UIKit.FormatNumber(cost) + " Emas";
+                if (shortfall > 0)
+                    costLine = "<color=#FF7A6E>" + costLine + " (punya " + UIKit.FormatNumber(Profile.gold) + ")</color>";
                 info = "Tingkat " + GameDatabase.RarityNames[(int)tier] +
                        ((int)tier < 4 ? ", hasil " + GameDatabase.RarityNames[(int)tier + 1] : "") +
-                       "\nPeluang berhasil " + (LootSystem.SynthesisChance(tier) * 100f).ToString("0") + "%" +
-                       "\nBiaya " + UIKit.FormatNumber(LootSystem.SynthesisCost(tier)) + " Emas";
+                       "\nPeluang berhasil " + (LootSystem.SynthesisChance(tier) * 100f).ToString("0") + "%";
                 infoColor = UITheme.Text;
             }
-            TopText(info, X, 28f, W, 54f, UITheme.FontTiny, infoColor);
+            if (costLine == null)
+                TopText(info, X, 28f, W, 54f, UITheme.FontTiny, infoColor);
+            else
+            {
+                // Baris biaya berdiri sendiri supaya koin Emas bisa ditaruh di depannya.
+                TopText(info, X, 28f, W, 32f, UITheme.FontTiny, infoColor);
+                Image coin = UIKit.NewImage(_topContent, "IkonBiaya", SpriteFactory.CoinIcon(), Color.white);
+                UIKit.TopLeft(coin, X, 61f, 14f, 14f);
+                coin.preserveAspect = true;
+                coin.raycastTarget = false;
+                Text cost = TopText(costLine, X + 17f, 60f, W - 17f, 16f, UITheme.FontTiny, infoColor);
+                // Satu baris saja: hurufnya mengecil bila tulisan "(punya ...)" ikut tampil.
+                cost.resizeTextForBestFit = true;
+                cost.resizeTextMinSize    = 8;
+                cost.resizeTextMaxSize    = UITheme.FontTiny;
+            }
             TopButton("OTOMATIS", X, 84f, (W - 6f) * 0.5f, 26f, delegate { AutoFill(); }, false,
                       picks.Count < GameConfig.SynthesisInputCount);
             TopButton("BATAL SEMUA", X + (W + 6f) * 0.5f, 84f, (W - 6f) * 0.5f, 26f,
                       delegate { CancelAll(); }, false, picks.Count > 0);
-            TopButton("GABUNGKAN", X, 114f, W, 30f, delegate { DoSynthesis(); }, true, ok);
+            TopButton("GABUNGKAN", X, 114f, W, 30f, delegate { DoSynthesis(); }, true, ok && shortfall == 0);
+
+            // Pesan tepat di sebelah kiri tombol GABUNGKAN, di bawah kotak bahan.
+            if (!DrawNote(10f, 118f, X - 16f, 28f) && shortfall > 0)
+                NoteBox("Emas tidak cukup.\nKurang " + UIKit.FormatNumber(shortfall) + " Emas.", UITheme.Bad,
+                        10f, 118f, X - 16f, 28f);
 
             int shown = 0;
             for (int i = 0; i < Profile.inventory.Count; i++)
@@ -415,7 +519,7 @@ namespace MiniBarHeroes
                            null, Profile.CountOf(uid) - dipakai);
                 shown++;
             }
-            if (shown == 0) EmptyNote(_listContent, "Tidak ada barang yang cocok dengan penyaring.");
+            if (shown == 0) EmptyNote(_listContent, "Tidak ada barang yang cocok.");
         }
 
         /// <summary>
@@ -439,6 +543,48 @@ namespace MiniBarHeroes
         /// menumpuk mengisi beberapa slot bahan sekaligus, sebanyak yang masih
         /// dibutuhkan, dan sekali batal seluruh isian dari tumpukan itu keluar.
         /// </summary>
+        /// <summary>
+        /// Barang dari Tas dilepas di bidang atas Kubus: menjadi bahan Gabung,
+        /// atau perlengkapan dan Batu Magis untuk Pasang Batu.
+        /// </summary>
+        bool TerimaSeret(ItemDrag d)
+        {
+            ItemInstance it = Profile.FindItem(d.Uid);
+            if (it == null) return false;
+            if (d.FromSlot >= 0 || Profile.IsEquipped(it.uid))
+            {
+                App.Toast("Lepas dulu barang dari pahlawan.", UITheme.Bad);
+                return false;
+            }
+
+            if (_mode == Mode.Synthesis)
+            {
+                if (it.Kind != ItemKind.Equipment && it.Kind != ItemKind.Gem)
+                {
+                    App.Toast("Hanya perlengkapan dan Batu Magis yang bisa digabung.", UITheme.Bad);
+                    return false;
+                }
+                if (!_selected.Contains(it.uid)) ToggleSelect(it.uid);
+                return true;
+            }
+
+            if (_mode == Mode.Decoration)
+            {
+                if (it.Kind == ItemKind.Equipment)  _decorEquipUid = it.uid;
+                else if (it.Kind == ItemKind.Gem)   _decorGemUid   = it.uid;
+                else
+                {
+                    App.Toast("Hanya perlengkapan dan Batu Magis yang bisa dipasangi.", UITheme.Bad);
+                    return false;
+                }
+                Refresh();
+                return true;
+            }
+
+            App.Toast("Seret barang ke Kubus saat memakai Gabung atau Pasang Batu.", UITheme.TextDim);
+            return false;
+        }
+
         void ToggleSelect(int uid)
         {
             if (_selected.Contains(uid))
@@ -472,9 +618,9 @@ namespace MiniBarHeroes
             int tier, jenis;
             if (!PilihanTerbaik(out tier, out jenis))
             {
-                App.Toast(_rarityFilter == (int)Rarity.Legenda
-                              ? "Tingkat Legenda sudah maksimum."
-                              : "Tidak ada barang yang cocok dengan saringan.", UITheme.Bad);
+                Note(_rarityFilter == (int)Rarity.Legenda
+                              ? "Barang Legenda sudah paling tinggi, tidak bisa digabung lagi."
+                              : "Tidak ada barang yang cocok.", UITheme.Bad);
                 Refresh();
                 return;
             }
@@ -491,7 +637,7 @@ namespace MiniBarHeroes
             }
 
             if (_selected.Count < GameConfig.SynthesisInputCount)
-                App.Toast(GameDatabase.RarityNames[tier] + " yang cocok baru terkumpul " +
+                Note(GameDatabase.RarityNames[tier] + " yang cocok baru terkumpul " +
                           _selected.Count + " dari " + GameConfig.SynthesisInputCount + ".",
                           UITheme.TextDim);
             Refresh();
@@ -585,14 +731,14 @@ namespace MiniBarHeroes
             string reason;
             if (!LootSystem.CanSynthesize(picks, out reason))
             {
-                App.Toast(reason, UITheme.Bad);
+                Note(reason, UITheme.Bad);
                 return;
             }
 
             int cost = LootSystem.SynthesisCost(picks[0].Tier);
             if (Profile.gold < cost)
             {
-                App.Toast("Emas tidak cukup.", UITheme.Bad);
+                Note("Emas tidak cukup.", UITheme.Bad);
                 return;
             }
 
@@ -608,12 +754,12 @@ namespace MiniBarHeroes
             if (success && result != null)
             {
                 Profile.AddItem(result);
-                App.Toast("Penggabungan berhasil - " + result.DisplayName() + " diperoleh.", UITheme.Good);
+                Note("Penggabungan berhasil! Dapat " + result.DisplayName() + ".", UITheme.Good);
                 AudioManager.PlayBuff();
             }
             else
             {
-                App.Toast("Penggabungan gagal - keenam bahan hilang.", UITheme.Bad);
+                Note("Penggabungan gagal. Keenam bahan hilang.", UITheme.Bad);
                 AudioManager.PlayEnemyHit();
             }
 
@@ -658,7 +804,7 @@ namespace MiniBarHeroes
                 UIKit.TopLeft(g, 6f, 27f, ChipW - 10f, 16f);
 
                 HoverInfo.Attach(chip.gameObject, GameDatabase.RarityNames[r], GameDatabase.RarityColors[r],
-                                 count + " barang dapat dijual seharga " + UIKit.FormatNumber(gold) + " Emas.");
+                                 count + " barang bisa dijual seharga " + UIKit.FormatNumber(gold) + " Emas.");
             }
 
             TopText("Terpilih " + totalCount + " barang, " + UIKit.FormatNumber(totalGold) + " Emas",
@@ -674,13 +820,13 @@ namespace MiniBarHeroes
             CountAll(out allCount, out allGold);
 
             float bw = (BodyWidth - 28f) * 0.5f;
-            TopButton(_sellArmed == 1 ? "TEKAN LAGI" : "JUAL TERCENTANG", 10f, 96f, bw, 30f,
+            TopButton(_sellArmed == 1 ? "TEKAN LAGI" : "JUAL YANG DIPILIH", 10f, 96f, bw, 30f,
                       delegate { ConfirmSell(false); }, _sellArmed == 1, totalCount > 0);
             TopButton(_sellArmed == 2 ? "TEKAN LAGI" : "JUAL SEMUA (" + allCount + ")", 18f + bw, 96f, bw, 30f,
                       delegate { ConfirmSell(true); }, _sellArmed == 2, allCount > 0);
 
-            if (_sellArmed != 0)
-                TopText("Barang yang terjual tidak dapat dikembalikan.", 10f, 128f, BodyWidth - 20f, 18f,
+            if (!DrawNote(10f, 128f, BodyWidth - 20f, 20f) && _sellArmed != 0)
+                TopText("Barang yang sudah dijual tidak bisa dikembalikan.", 10f, 128f, BodyWidth - 20f, 18f,
                         UITheme.FontTiny, UITheme.Bad, false, TextAnchor.MiddleCenter);
 
             int shown = 0;
@@ -696,13 +842,16 @@ namespace MiniBarHeroes
                            delegate { Sell(uid); }, null, Profile.CountOf(uid));
                 shown++;
             }
-            if (shown == 0) EmptyNote(_listContent, "Tidak ada barang yang cocok dengan penyaring.");
+            if (shown == 0) EmptyNote(_listContent, "Tidak ada barang yang cocok.");
         }
 
-        /// <summary>Peti Harta tidak dapat dijual karena harga jualnya nol.</summary>
+        /// <summary>
+        /// Peti Harta tidak dapat dijual karena harga jualnya nol. Batu Segel
+        /// GameDev juga tidak, sebab barang permanen easter egg (2026-12-02).
+        /// </summary>
         bool Sellable(ItemInstance it)
         {
-            return it.Kind != ItemKind.PetiHarta && !Profile.IsEquipped(it.uid);
+            return it.Kind != ItemKind.PetiHarta && !it.Permanen && !Profile.IsEquipped(it.uid);
         }
 
         /// <summary>
@@ -749,13 +898,13 @@ namespace MiniBarHeroes
 
                 if (count == 0)
                 {
-                    App.Toast("Tidak ada barang yang dapat dijual.", UITheme.TextDim);
+                    Note("Tidak ada barang yang bisa dijual.", UITheme.TextDim);
                     return;
                 }
 
                 _sellArmed = wanted;
-                App.Toast("Yakin menjual " + count + " barang seharga " +
-                          UIKit.FormatNumber(gold) + " Emas? Tekan tombolnya sekali lagi.",
+                Note("Yakin jual " + count + " barang seharga " +
+                          UIKit.FormatNumber(gold) + " Emas? Tekan sekali lagi.",
                           UITheme.Bad);
                 Refresh();
                 return;
@@ -796,7 +945,7 @@ namespace MiniBarHeroes
             Profile.gold += gold;
             _sellArmed = 0;
 
-            App.Toast(sold + " barang terjual seharga " + UIKit.FormatNumber(gold) + " Emas.",
+            Note(sold + " barang terjual seharga " + UIKit.FormatNumber(gold) + " Emas.",
                       UITheme.Good);
             AudioManager.PlayCoin();
             App.SaveNow();
@@ -817,7 +966,7 @@ namespace MiniBarHeroes
             Profile.RemoveOne(uid);
 
             int sisa = Profile.CountOf(uid);
-            App.Toast(it.DisplayName() + " dijual seharga " + UIKit.FormatNumber(value) + " Emas." +
+            Note(it.DisplayName() + " dijual seharga " + UIKit.FormatNumber(value) + " Emas." +
                       (sisa > 0 ? " Sisa " + sisa + "." : ""), UITheme.Good);
             AudioManager.PlayCoin();
             App.SaveNow();
@@ -851,15 +1000,16 @@ namespace MiniBarHeroes
             else
                 info = (equip != null
                            ? equip.DisplayName() + "\n" + equip.FilledSockets() + "/" +
-                             equip.sockets.Length + " slot dekorasi terisi"
+                             equip.sockets.Length + " tempat Batu Magis terisi"
                            : "Perlengkapan belum dipilih") +
                        "\n" + (gem != null ? gem.DisplayName() : "Batu Magis belum dipilih");
 
             TopText(info, X, 8f, W, 72f, UITheme.FontTiny, UITheme.Text);
             TopButton("BATAL SEMUA", X, 84f, W, 26f, delegate { CancelAll(); }, false,
                       equip != null || gem != null);
-            TopButton("SEMATKAN", X, 114f, W, 30f, delegate { DoDecorate(); }, true,
+            TopButton("PASANG", X, 114f, W, 30f, delegate { DoDecorate(); }, true,
                       equip != null && gem != null);
+            DrawNote(6f, 84f, X - 12f, 60f);
 
             ListHeader("Perlengkapan");
             int shownEquip = 0;
@@ -873,11 +1023,11 @@ namespace MiniBarHeroes
 
                 AddItemRow(_listContent, it, "Pilih", false,
                            delegate { _decorEquipUid = uid; Refresh(); },
-                           it.FilledSockets() + "/" + it.sockets.Length + " slot dekorasi terisi",
+                           it.FilledSockets() + "/" + it.sockets.Length + " tempat Batu Magis terisi",
                            Profile.CountOf(uid));
                 shownEquip++;
             }
-            if (shownEquip == 0) EmptyNote(_listContent, "Tidak ada perlengkapan yang cocok dengan penyaring.");
+            if (shownEquip == 0) EmptyNote(_listContent, "Tidak ada perlengkapan yang cocok.");
 
             ListHeader("Batu Magis");
             int shownGem = 0;
@@ -893,7 +1043,7 @@ namespace MiniBarHeroes
                            delegate { _decorGemUid = uid; Refresh(); }, null, Profile.CountOf(uid));
                 shownGem++;
             }
-            if (shownGem == 0) EmptyNote(_listContent, "Tidak ada Batu Magis yang cocok dengan penyaring.");
+            if (shownGem == 0) EmptyNote(_listContent, "Tidak ada Batu Magis yang cocok.");
         }
 
         void DoDecorate()
@@ -913,7 +1063,7 @@ namespace MiniBarHeroes
             string message;
             if (!LootSystem.Decorate(equip, gem, out message))
             {
-                App.Toast(message, UITheme.Bad);
+                Note(message, UITheme.Bad);
                 return;
             }
 
@@ -922,7 +1072,7 @@ namespace MiniBarHeroes
             Profile.RemoveOne(gem.uid);
             _decorGemUid = 0;
 
-            App.Toast(message, UITheme.Good);
+            Note(message, UITheme.Good);
             AudioManager.PlayBuff();
             App.OnLoadoutChanged();
             Refresh();
@@ -949,9 +1099,10 @@ namespace MiniBarHeroes
                 UIKit.TopStretch(cost, 2f, 2f, 27f, 16f);
             }
 
-            TopText("Biaya pelepasan menurut kelangkaan Batu Magis. Tekan Lepas pada Batu Magis di " +
-                    "daftar bawah; Batu Magis yang dilepas hilang dan tidak kembali ke Tas.",
-                    10f, 64f, BodyWidth - 20f, 78f, UITheme.FontTiny, UITheme.TextDim);
+            if (!DrawNote(10f, 70f, BodyWidth - 20f, 60f))
+                TopText("Biaya melepas tergantung kelangkaan Batu Magis. Tekan Lepas pada daftar di " +
+                        "bawah. Batu yang dilepas hilang, tidak kembali ke Tas.",
+                        10f, 64f, BodyWidth - 20f, 78f, UITheme.FontTiny, UITheme.TextDim);
 
             float rowW = BodyWidth - 16f;
             int shown = 0;
@@ -1006,7 +1157,7 @@ namespace MiniBarHeroes
                 }
                 shown++;
             }
-            if (shown == 0) EmptyNote(_listContent, "Tidak ada perlengkapan dengan Batu Magis yang cocok dengan penyaring.");
+            if (shown == 0) EmptyNote(_listContent, "Tidak ada perlengkapan berisi Batu Magis yang cocok.");
         }
 
         void DoRemoval(int equipUid, int socketIndex)
@@ -1020,19 +1171,19 @@ namespace MiniBarHeroes
             int cost = LootSystem.RemovalCost(socket.Tier);
             if (Profile.gold < cost)
             {
-                App.Toast("Emas tidak cukup.", UITheme.Bad);
+                Note("Emas tidak cukup.", UITheme.Bad);
                 return;
             }
 
             string message;
             if (!LootSystem.RemoveGem(equip, socketIndex, out message))
             {
-                App.Toast(message, UITheme.Bad);
+                Note(message, UITheme.Bad);
                 return;
             }
 
             Profile.gold -= cost;
-            App.Toast(message, UITheme.Good);
+            Note(message, UITheme.Good);
             App.OnLoadoutChanged();
             Refresh();
         }
@@ -1052,6 +1203,7 @@ namespace MiniBarHeroes
             UIKit.TopLeft(icon, 5f, 5f, 30f, 30f);
             icon.preserveAspect = true;
             icon.raycastTarget = false;
+            UIKit.OwnerBadge(icon.transform, it, 0.5f);
 
             string detail = it.DisplayName();
             if (jumlah > 1) detail += "   x" + jumlah;

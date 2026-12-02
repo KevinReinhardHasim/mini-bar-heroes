@@ -33,6 +33,9 @@ namespace MiniBarHeroes
         /// <summary>Diisi GameApp: tinggi pita arena dalam piksel jendela.</summary>
         public int  ArenaHeightPx = GameConfig.ArenaHeightPx;
 
+        /// <summary>Diisi GameApp: lebar pita arena dalam piksel jendela.</summary>
+        public int  ArenaWidthPx = GameConfig.ArenaWidthPx;
+
         /// <summary>Diisi GameApp: true bila salah satu panel menu sedang terbuka.</summary>
         public bool PanelOpen;
 
@@ -74,6 +77,32 @@ namespace MiniBarHeroes
             get { return ArenaAtTop ? _posY : _posY + _height - ArenaHeightPx; }
         }
 
+        /// <summary>
+        /// Jarak tepi kiri pita arena dari tepi kiri jendela, dalam piksel.
+        /// Arena lebih sempit daripada jendela. Jendela digeser supaya arena
+        /// berada di tepi kanannya (jendela menu terbuka ke kiri), tetapi
+        /// jendela tidak pernah keluar layar; di dekat tepi kiri layar arena
+        /// ikut bergeser ke kiri di dalam jendela. Di Editor arena selalu rata
+        /// kanan.
+        /// </summary>
+        public int ArenaOffsetPx
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return Mathf.Max(0, Screen.width - ArenaWidthPx);
+#else
+                return _arenaX - _posX;
+#endif
+            }
+        }
+
+        /// <summary>Tepi kiri pita arena di layar.</summary>
+        public int ArenaX { get { return _arenaX; } }
+
+        /// <summary>Dipanggil ketika letak arena di dalam jendela berubah.</summary>
+        public event Action OnArenaShift;
+
         /// <summary>Tinggi layar utama dalam piksel.</summary>
         public int ScreenHeightPx
         {
@@ -83,12 +112,16 @@ namespace MiniBarHeroes
         public bool IsDragging { get; private set; }
         public bool ClickThrough { get; private set; }
 
-        /// <summary>Dipanggil ketika pemain selesai memindahkan jendela.</summary>
+        /// <summary>
+        /// Dipanggil ketika pemain selesai memindahkan jendela, dengan tepi kiri
+        /// pita arena dan tepi atas jendela di layar.
+        /// </summary>
         public event Action<int, int> OnWindowMoved;
 
-        int  _width  = GameConfig.ArenaWidthPx;
+        int  _width  = GameConfig.WindowWidthPx;
         int  _height = GameConfig.WindowHeightPx;
         int  _posX, _posY;
+        int  _arenaX;
         bool _applied;
         bool _hasPosition;
 
@@ -100,6 +133,24 @@ namespace MiniBarHeroes
         public bool PerPixel { get; private set; }
 
         const float AlfaMinimum = 0.25f;
+
+        /// <summary>
+        /// Diisi GameApp: ketebalan arena (0,2 sampai 1). Pita arena yang
+        /// ditipiskan punya alfa lebih kecil, jadi batas alfa untuk klik di
+        /// dalam pita ikut dikalikan nilai ini; klik pada gambar yang tipis
+        /// tetap mengenai game dan langit tetap tembus.
+        /// </summary>
+        public float KetebalanArena = GameConfig.KetebalanBawaan;
+
+        /// <summary>
+        /// Apakah piksel dengan alfa terbaca <paramref name="alfa"/> menangkap
+        /// klik. Di dalam pita arena batasnya ikut menipis bersama arena.
+        /// </summary>
+        public static bool AlfaMengenai(float alfa, bool dalamPita, float ketebalan)
+        {
+            float k = dalamPita ? GameConfig.RapikanKetebalan(ketebalan) : 1f;
+            return alfa >= AlfaMinimum * k;
+        }
 
         Texture2D _probe;
         float     _probeAlfa;
@@ -247,14 +298,21 @@ namespace MiniBarHeroes
                 if (!_probeDiperiksa)
                 {
                     if (Screen.width < 8 || Screen.height < 8) continue;
-                    float alfaLantai = BacaAlfa(Screen.width * 0.5f, 6f);
+                    // Titik uji berada di lantai arena, yang letaknya di dalam
+                    // jendela bisa bergeser sejak jendela selebar layar.
+                    float alfaLantai = BacaAlfa(ArenaOffsetPx + ArenaWidthPx * 0.5f,
+                                                ArenaAtTop ? Screen.height - 6f : 6f);
                     _probeDiperiksa = true;
-                    PerPixel = alfaLantai >= 0.9f;
+                    // Lantai yang ditipiskan ikut tipis, jadi batasnya dikalikan ketebalan.
+                    PerPixel = alfaLantai >= 0.9f * GameConfig.RapikanKetebalan(KetebalanArena);
                     if (!PerPixel)
                         Debug.LogWarning("[MBH] Pembacaan piksel jendela tidak bekerja (alfa lantai " +
                                          alfaLantai.ToString("0.00") + "). Tembus klik memakai cara kotak.");
                     else
-                        Debug.Log("[MBH] Tembus klik mengikuti gambar per piksel.");
+                        Debug.Log("[MBH] Tembus klik mengikuti gambar per piksel (alfa lantai " +
+                                  alfaLantai.ToString("0.00") + ", ketebalan arena " +
+                                  GameConfig.RapikanKetebalan(KetebalanArena).ToString("0.00") + ").");
+                    PeriksaLangit();
                     continue;
                 }
 
@@ -272,17 +330,49 @@ namespace MiniBarHeroes
 
         float BacaAlfa(float x, float y)
         {
+            return BacaWarna(x, y).a;
+        }
+
+        /// <summary>Warna satu piksel jendela; alfa -1 bila gagal dibaca.</summary>
+        Color BacaWarna(float x, float y)
+        {
             try
             {
                 _probe.ReadPixels(new Rect(Mathf.Floor(x), Mathf.Floor(y), 1, 1), 0, 0, false);
                 _probe.Apply(false);
-                return _probe.GetPixel(0, 0).a;
+                return _probe.GetPixel(0, 0);
             }
             catch (Exception e)
             {
                 Debug.LogWarning("[MBH] Piksel jendela gagal dibaca: " + e.Message);
-                return -1f;
+                return new Color(0f, 0f, 0f, -1f);
             }
+        }
+
+        /// <summary>
+        /// Sekali saat mulai: membaca delapan titik di baris teratas pita arena,
+        /// yang umumnya langit. Piksel beralfa nol harus juga hitam, sebab warna
+        /// sisanya ditambahkan Windows ke aplikasi di belakang permainan sehingga
+        /// langit tampak berwarna.
+        /// </summary>
+        void PeriksaLangit()
+        {
+            float y = ArenaAtTop ? Screen.height - 2f : ArenaHeightPx - 2f;
+            int kosong = 0;
+            float sisa = 0f;
+            for (int i = 0; i < 8; i++)
+            {
+                float x = ArenaOffsetPx + 4f + i * (ArenaWidthPx - 8f) / 7f;
+                Color c = BacaWarna(x, y);
+                if (c.a < 0f || c.a > 0.02f) continue;
+                kosong++;
+                sisa = Mathf.Max(sisa, Mathf.Max(c.r, Mathf.Max(c.g, c.b)));
+            }
+
+            string pesan = "[MBH] Langit arena: " + kosong + " dari 8 titik kosong, warna sisa terbesar " +
+                           sisa.ToString("0.00") + ".";
+            if (sisa > 0.02f) Debug.LogWarning(pesan + " Langit akan tampak berwarna di atas desktop.");
+            else              Debug.Log(pesan);
         }
 #endif
 
@@ -348,40 +438,68 @@ namespace MiniBarHeroes
 #endif
         }
 
-        /// <summary>Menempatkan jendela pada posisi tersimpan, atau di pojok kanan bawah.</summary>
-        public void PlaceWindow(int savedX, int savedY, bool hasSaved)
+        /// <summary>
+        /// Menempatkan jendela pada posisi tersimpan (tepi kiri arena dan tepi
+        /// atas jendela), atau di pojok kanan bawah.
+        /// </summary>
+        public void PlaceWindow(int savedArenaX, int savedY, bool hasSaved)
         {
-            int wx, wy;
-            GetDefaultPosition(out wx, out wy);
+            int ax, wy;
+            GetDefaultPosition(out ax, out wy);
 
             if (hasSaved)
             {
-                wx = savedX;
+                ax = savedArenaX;
                 wy = savedY;
             }
-            ClampToScreen(ref wx, ref wy);
+            ClampToScreen(ref ax, ref wy);
 
-            _posX = wx;
-            _posY = wy;
+            SetStrip(ax, wy);
             _hasPosition = true;
-            MoveWindowTo(wx, wy, true);
+            MoveWindowTo(_posX, _posY, true);
         }
 
         /// <summary>
-        /// Posisi kiri-atas jendela setelah ukurannya diganti ke newW x newH
-        /// dengan pita arena setinggi newArenaH, sehingga pita tetap menempel
-        /// ke tepi layar terdekat: di separuh kanan layar ujung kanannya tidak
-        /// bergeser, di separuh kiri ujung kirinya; di separuh bawah sisi
-        /// bawahnya tidak bergeser, di separuh atas sisi atasnya.
+        /// Menetapkan tepi kiri arena dan tepi atas jendela, lalu menurunkan
+        /// tepi kiri jendela darinya.
         /// </summary>
-        public void PositionAfterResize(int newW, int newH, int newArenaH, out int x, out int y)
+        void SetStrip(int arenaX, int windowY)
+        {
+            int screenW, screenH;
+            GetScreenSize(out screenW, out screenH);
+
+            int lama = _arenaX - _posX;
+            _arenaX = arenaX;
+            _posX   = WindowXForArena(arenaX, _width, ArenaWidthPx, screenW);
+            _posY   = windowY;
+            if (_arenaX - _posX != lama && OnArenaShift != null) OnArenaShift();
+        }
+
+        /// <summary>
+        /// Tepi kiri jendela untuk arena yang tepi kirinya di arenaX: arena rata
+        /// kanan di dalam jendela, kecuali jendela akan keluar layar.
+        /// </summary>
+        public static int WindowXForArena(int arenaX, int windowW, int arenaW, int screenW)
+        {
+            return Mathf.Clamp(arenaX - (windowW - arenaW), 0, Mathf.Max(0, screenW - windowW));
+        }
+
+        /// <summary>
+        /// Posisi baru (tepi kiri arena dan tepi atas jendela) setelah jendela
+        /// diganti ke tinggi newH dengan pita arena newArenaW x newArenaH,
+        /// sehingga pita tetap menempel ke tepi layar terdekat: di separuh kanan
+        /// layar ujung kanannya tidak bergeser, di separuh kiri ujung kirinya;
+        /// di separuh bawah sisi bawahnya tidak bergeser, di separuh atas sisi
+        /// atasnya.
+        /// </summary>
+        public void PositionAfterResize(int newH, int newArenaW, int newArenaH, out int x, out int y)
         {
             if (!_hasPosition)
             {
-                int oldW = _width, oldH = _height;
-                _width = newW; _height = newH;
+                int oldH = _height, oldA = ArenaWidthPx;
+                _height = newH; ArenaWidthPx = newArenaW;
                 GetDefaultPosition(out x, out y);
-                _width = oldW; _height = oldH;
+                _height = oldH; ArenaWidthPx = oldA;
                 return;
             }
 
@@ -391,30 +509,32 @@ namespace MiniBarHeroes
             // Rumusnya ditulis untuk jendela yang pitanya di tepi bawah, jadi
             // saat pita berada di atas, posisinya diubah dulu ke bentuk itu.
             int semu = ArenaAtTop ? _posY - (_height - ArenaHeightPx) : _posY;
-            KeepNearestEdge(_posX, semu, _width, _height, ArenaHeightPx,
-                            newW, newH, newArenaH, screenW, screenH, out x, out y);
+            KeepNearestEdge(_arenaX, semu, ArenaWidthPx, _height, ArenaHeightPx,
+                            newArenaW, newH, newArenaH, screenW, screenH, out x, out y);
             if (ArenaAtTop) y += newH - newArenaH;
         }
 
         /// <summary>
         /// Menempatkan jendela memakai posisi tersimpan yang dicatat untuk
-        /// ukuran jendela lain, misalnya simpanan lama yang posisinya milik
-        /// jendela 2x. Pita tetap menempel ke tepi layar terdekat.
+        /// ukuran lain: tepi kiri arena savedArenaX selebar savedArenaW, tepi
+        /// atas jendela savedY setinggi savedH. Pita tetap menempel ke tepi layar
+        /// terdekat.
         /// </summary>
-        public void PlaceSavedFromOtherSize(int savedX, int savedY, int savedW, int savedH,
+        public void PlaceSavedFromOtherSize(int savedArenaX, int savedY, int savedArenaW, int savedH,
                                             int savedArenaH)
         {
             int screenW, screenH, x, y;
             GetScreenSize(out screenW, out screenH);
-            KeepNearestEdge(savedX, savedY, savedW, savedH, savedArenaH,
-                            _width, _height, ArenaHeightPx, screenW, screenH, out x, out y);
+            KeepNearestEdge(savedArenaX, savedY, savedArenaW, savedH, savedArenaH,
+                            ArenaWidthPx, _height, ArenaHeightPx, screenW, screenH, out x, out y);
             PlaceAt(x, y);
         }
 
         /// <summary>
-        /// Rumus penempatan saat ukuran jendela berubah. Jendela lama berada di
-        /// (x, y) berukuran w x h dengan pita arena setinggi arenaH di bagian
-        /// bawahnya. Hasilnya posisi kiri-atas jendela baru.
+        /// Rumus penempatan saat ukuran berubah. Pita arena lama tepi kirinya
+        /// di x dan lebarnya w, di dalam jendela setinggi h yang tepi atasnya di
+        /// y, dengan pita setinggi arenaH di bagian bawahnya. Hasilnya tepi kiri
+        /// pita baru (selebar newW) dan tepi atas jendela baru.
         /// </summary>
         public static void KeepNearestEdge(int x, int y, int w, int h, int arenaH,
                                            int newW, int newH, int newArenaH,
@@ -431,6 +551,27 @@ namespace MiniBarHeroes
                : stripTop - (newH - newArenaH);
         }
 
+        /// <summary>Lebar layar utama dalam piksel.</summary>
+        public static int ScreenWidthPx()
+        {
+            int w, h;
+            GetScreenSize(out w, out h);
+            return w;
+        }
+
+        /// <summary>Tinggi area kerja layar utama (layar dikurangi taskbar), dalam piksel.</summary>
+        public static int WorkAreaHeightPx()
+        {
+#if !UNITY_EDITOR && UNITY_STANDALONE_WIN
+            RECT work = new RECT();
+            if (SystemParametersInfo(SPI_GETWORKAREA, 0, ref work, 0) && work.Bottom > work.Top)
+                return work.Bottom - work.Top;
+            return GetSystemMetrics(1);
+#else
+            return 1040;
+#endif
+        }
+
         static void GetScreenSize(out int w, out int h)
         {
             w = 1920;
@@ -442,19 +583,19 @@ namespace MiniBarHeroes
         }
 
         /// <summary>
-        /// Memindahkan jendela ke posisi tertentu dengan ukuran yang berlaku,
-        /// lalu melaporkannya agar posisi baru ikut tersimpan.
+        /// Memindahkan jendela sehingga tepi kiri arena di x dan tepi atas
+        /// jendela di y, dengan ukuran yang berlaku, lalu melaporkannya agar
+        /// posisi baru ikut tersimpan.
         /// </summary>
         public void PlaceAt(int x, int y)
         {
             ClampToScreen(ref x, ref y);
 
-            _posX = x;
-            _posY = y;
+            SetStrip(x, y);
             _hasPosition = true;
-            MoveWindowTo(x, y, true);
+            MoveWindowTo(_posX, _posY, true);
 
-            if (OnWindowMoved != null) OnWindowMoved(_posX, _posY);
+            if (OnWindowMoved != null) OnWindowMoved(_arenaX, _posY);
         }
 
         void GetDefaultPosition(out int x, out int y)
@@ -473,8 +614,8 @@ namespace MiniBarHeroes
                 workBottom = GetSystemMetrics(1);
             }
 #endif
-            // Sudut kanan bawah area kerja, tepat di atas taskbar.
-            x = screenW - _width - GameConfig.DefaultMarginRightPx;
+            // Arena di sudut kanan bawah area kerja, tepat di atas taskbar.
+            x = screenW - ArenaWidthPx - GameConfig.DefaultMarginRightPx;
             y = workBottom - _height;
         }
 
@@ -488,14 +629,15 @@ namespace MiniBarHeroes
 #if !UNITY_EDITOR && UNITY_STANDALONE_WIN
             int screenW, screenH;
             GetScreenSize(out screenW, out screenH);
-            ClampStrip(ref x, ref y, _width, _height, ArenaHeightPx, ArenaAtTop, screenW, screenH);
+            ClampStrip(ref x, ref y, ArenaWidthPx, _height, ArenaHeightPx, ArenaAtTop, screenW, screenH);
 #endif
         }
 
         /// <summary>
-        /// Rumus batas layar. Jendela berukuran w x h dengan pita arena setinggi
-        /// arenaH di tepi bawahnya (atau di tepi atas bila arenaAtTop), dijepit
-        /// sehingga seluruh pita tetap berada di dalam layar.
+        /// Rumus batas layar. Pita arena selebar w yang tepi kirinya di x, di
+        /// dalam jendela setinggi h dengan pita setinggi arenaH di tepi bawahnya
+        /// (atau di tepi atas bila arenaAtTop), dijepit sehingga seluruh pita
+        /// tetap berada di dalam layar.
         /// </summary>
         public static void ClampStrip(ref int x, ref int y, int w, int h, int arenaH,
                                       bool arenaAtTop, int screenW, int screenH)
@@ -553,7 +695,7 @@ namespace MiniBarHeroes
 
             int pitaAtas = StripTopOnScreen;
             ArenaAtTop = atTop;
-            PlaceAt(_posX, atTop ? pitaAtas : pitaAtas - (_height - ArenaHeightPx));
+            PlaceAt(_arenaX, atTop ? pitaAtas : pitaAtas - (_height - ArenaHeightPx));
         }
 
         /// <summary>Menetapkan sisi pita tanpa memindahkan jendela, dipakai saat permainan dibuka.</summary>
@@ -565,7 +707,9 @@ namespace MiniBarHeroes
         /// <summary>Apakah titik (titik asal kiri-bawah seperti Unity) berada di pita arena.</summary>
         bool DalamPita(Vector2 p)
         {
-            return ArenaAtTop ? p.y >= Screen.height - ArenaHeightPx : p.y <= ArenaHeightPx;
+            bool baris = ArenaAtTop ? p.y >= Screen.height - ArenaHeightPx : p.y <= ArenaHeightPx;
+            float kiri = ArenaOffsetPx;
+            return baris && p.x >= kiri && p.x <= kiri + ArenaWidthPx;
         }
 
         /// <summary>
@@ -612,7 +756,7 @@ namespace MiniBarHeroes
 
             // Mode per piksel: cukup lihat apakah ada gambar di bawah kursor.
             // Cara ini sekaligus mencakup jendela menu, HUD, dan karakter.
-            if (PerPixel) return _probeAlfa >= AlfaMinimum;
+            if (PerPixel) return AlfaMengenai(_probeAlfa, DalamPita(p), KetebalanArena);
 
             // Jendela menu terbuka: hanya kotak jendela itu sendiri yang
             // menangkap klik, sehingga desktop di sampingnya tetap dapat dipakai.
@@ -624,7 +768,10 @@ namespace MiniBarHeroes
 
         void UpdateClickThrough()
         {
-            bool interactive = IsDragging || PointerInsideGameArea();
+            // Selama barang diseret, klik tetap ditangkap walau kursor lewat di
+            // atas bagian jendela yang tembus pandang, supaya lepasnya tombol
+            // mouse tidak diteruskan ke aplikasi di belakang.
+            bool interactive = IsDragging || ItemDrag.Current != null || PointerInsideGameArea();
             SetClickThrough(!interactive);
         }
 
@@ -663,20 +810,20 @@ namespace MiniBarHeroes
                 if (!LeftButtonHeld())
                 {
                     IsDragging = false;
-                    if (OnWindowMoved != null) OnWindowMoved(_posX, _posY);
+                    if (OnWindowMoved != null) OnWindowMoved(_arenaX, _posY);
                     return;
                 }
 
+                // Yang diseret adalah arenanya; letak jendela mengikuti.
                 Vector2 now = ScreenCursor();
                 int nx = _dragOriginX + Mathf.RoundToInt(now.x - _dragGrabScreen.x);
                 int ny = _dragOriginY + Mathf.RoundToInt(now.y - _dragGrabScreen.y);
                 ClampToScreen(ref nx, ref ny);
 
-                if (nx != _posX || ny != _posY)
+                if (nx != _arenaX || ny != _posY)
                 {
-                    _posX = nx;
-                    _posY = ny;
-                    MoveWindowTo(nx, ny, false);
+                    SetStrip(nx, ny);
+                    MoveWindowTo(_posX, _posY, false);
                 }
                 return;
             }
@@ -691,7 +838,7 @@ namespace MiniBarHeroes
 
             IsDragging      = true;
             _dragGrabScreen = ScreenCursor();
-            _dragOriginX    = _posX;
+            _dragOriginX    = _arenaX;
             _dragOriginY    = _posY;
         }
 

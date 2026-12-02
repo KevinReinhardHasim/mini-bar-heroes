@@ -20,6 +20,9 @@ namespace MiniBarHeroes
         Toggle _startupToggle;
         Toggle _pinToggle;
         Button[] _scaleButtons;
+        Button[] _temaButtons;
+        Slider _ketebalanSlider;
+        Text   _ketebalanPct;
         Text   _scaleSizeLabel;
         Text   _pathLabel;
         bool   _resetArmed;
@@ -31,9 +34,9 @@ namespace MiniBarHeroes
 
         static readonly string[] TabInfo =
         {
-            "Perilaku umum permainan dan jendela overlay.",
-            "Kekerasan musik dan seluruh efek suara.",
-            "Tentang permainan, data simpanan, dan keluar."
+            "Pengaturan umum game dan jendela.",
+            "Volume musik dan efek suara.",
+            "Tentang game, data simpanan, dan keluar."
         };
 
         // Tata letak, dalam satuan bidang rancangan 356 x 486.
@@ -89,7 +92,7 @@ namespace MiniBarHeroes
 
             // Skala tampilan: tiga tombol berdampingan, yang terpilih berwarna merah.
             const float SegW = 50f, SegH = 28f, SegGap = 4f;
-            Image scaleRow = Row(page, "Skala Tampilan", ref y, RowW - 170f);
+            Image scaleRow = Row(page, "Ukuran Tampilan", ref y, RowW - 170f);
             _scaleButtons = new Button[GameConfig.DisplayScaleNames.Length];
             for (int i = 0; i < _scaleButtons.Length; i++)
             {
@@ -116,12 +119,45 @@ namespace MiniBarHeroes
                         new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
                         new Vector2(-14f, 0f), new Vector2(22f, 22f));
 
+            // Tema panel menu (2026-12-02): Klasik, atau Hijau GameDev setelah
+            // Mr Rius dikalahkan. Baris ini disisipkan sebelum keterangan, jadi
+            // keterangannya ikut turun satu baris.
+            float yLama = y + 6f;
+            Image temaRow = Row(page, "Tema tampilan", ref y, RowW - 170f);
+            _temaButtons = new Button[GameConfig.NamaTema.Length];
+            for (int i = 0; i < _temaButtons.Length; i++)
+            {
+                int index = i;
+                Button b = UIKit.TextButton(temaRow.transform, GameConfig.NamaTema[i].ToUpperInvariant(),
+                                            UITheme.FontSmall, delegate { App.GantiTema(index); Refresh(); });
+                float right = 10f + (_temaButtons.Length - 1 - i) * 80f;
+                UIKit.Place((RectTransform)b.transform,
+                            new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
+                            new Vector2(-right, 0f), new Vector2(76f, 28f));
+                _temaButtons[i] = b;
+            }
+
+            // Ketebalan game (2026-12-02): menipiskan arena saja, 20% sampai
+            // 100%. Baris ini juga disisipkan sebelum keterangan, jadi
+            // keterangan yang tersimpan di scene ikut turun satu baris lagi.
+            float yTema = y + 6f;
+            _ketebalanSlider = SliderRow(page, "Ketebalan game", Profile.settings.ketebalanArena, ref y,
+                                         delegate (float v) { App.AturKetebalan(v); }, out _ketebalanPct);
+            _ketebalanSlider.minValue = GameConfig.KetebalanMinimum;
+            _ketebalanSlider.maxValue = 1f;
+            _ketebalanSlider.SetValueWithoutNotify(GameConfig.RapikanKetebalan(Profile.settings.ketebalanArena));
+            HoverInfo.Attach(_ketebalanSlider.transform.parent.gameObject, "Ketebalan game", UITheme.Gold,
+                             "Geser ke kiri agar arena makin tipis sehingga layar di belakangnya terlihat. " +
+                             "Jendela menu tetap pekat dan langit selalu tembus. Paling tipis 20%.");
+
             y += 6f;
-            Note(page, ref y,
-                 "Jendela permainan dipindahkan dengan menyeret pita arena di bagian bawah, " +
-                 "dan posisinya diingat pada sesi berikutnya. Area di luar arena dan di luar " +
-                 "jendela menu bersifat tembus klik sehingga aplikasi lain tetap dapat dipakai " +
-                 "seperti biasa.");
+            Text note = UIKit.WrapLabel(page,
+                 "Geser game dengan menyeret arena di bagian bawah, dan posisinya akan diingat. " +
+                 "Area di luar arena dan menu bisa diklik tembus, jadi aplikasi lain tetap bisa dipakai.",
+                 UITheme.FontSmall, UITheme.TextDim);
+            UIKit.MoveTopLeft(note, new Rect(2f, yLama, RowW - 4f, 110f), 2f, yTema, RowW - 4f, 110f);
+            UIKit.MoveTopLeft(note, new Rect(2f, yTema, RowW - 4f, 110f), 2f, y, RowW - 4f, 110f);
+            y += 116f;
         }
 
         void BuildAudio(RectTransform page)
@@ -141,14 +177,14 @@ namespace MiniBarHeroes
                 App.ApplySettings();
             });
 
-            SliderRow(page, "Efek Pertarungan", s.sfxVolume, ref y, delegate (float v)
+            SliderRow(page, "Suara Pertarungan", s.sfxVolume, ref y, delegate (float v)
             {
                 Profile.settings.sfxVolume = v;
                 App.ApplySettings();
                 AudioManager.PlaySword();
             });
 
-            SliderRow(page, "Efek Suara Antarmuka", s.uiVolume, ref y, delegate (float v)
+            SliderRow(page, "Suara Tombol dan Menu", s.uiVolume, ref y, delegate (float v)
             {
                 Profile.settings.uiVolume = v;
                 App.ApplySettings();
@@ -166,18 +202,31 @@ namespace MiniBarHeroes
             float y = 0f;
             float labelW = RowW - 120f;
 
-            Image aboutRow = Row(page, "Tentang permainan ini", ref y, labelW);
+            Image aboutRow = Row(page, "Tentang game ini", ref y, labelW);
             SmallButton(aboutRow, "TENTANG", delegate { App.OpenScreen(ScreenId.About); });
 
-            Image resetRow = Row(page, "Hapus seluruh data simpanan", ref y, labelW);
+            Image resetRow = Row(page, "Hapus semua data simpanan", ref y, labelW);
             _resetButton = SmallButton(resetRow, "HAPUS DATA", delegate { ResetSave(); });
 
-            Image quitRow = Row(page, "Keluar dari permainan", ref y, labelW);
+            Image quitRow = Row(page, "Keluar dari game", ref y, labelW);
             SmallButton(quitRow, "KELUAR", delegate { App.QuitGame(); });
+
+            // Baris Panduan ditambahkan 2026-11-06 tepat di atas keterangan berkas
+            // simpanan, jadi keterangan itu ikut turun satu baris.
+            float yAwal = y + 6f;
+            Image guideRow = Row(page, "Panduan bermain", ref y, labelW);
+            SmallButton(guideRow, "BUKA", delegate { App.OpenScreen(ScreenId.Panduan); });
+
+            // Baris Di Balik Desain ditambahkan 2026-12-02, juga tepat di atas
+            // keterangan berkas simpanan.
+            float yLama = y + 6f;
+            Image desainRow = Row(page, "Kisah di balik desain", ref y, labelW);
+            SmallButton(desainRow, "BUKA", delegate { App.OpenScreen(ScreenId.DiBalikDesain); });
 
             y += 6f;
             _pathLabel = UIKit.WrapLabel(page, "", UITheme.FontTiny, UITheme.TextFaint);
-            UIKit.TopLeft(_pathLabel, 2f, y, RowW - 4f, 48f);
+            UIKit.MoveTopLeft(_pathLabel, new Rect(2f, yAwal, RowW - 4f, 48f), 2f, yLama, RowW - 4f, 48f);
+            UIKit.MoveTopLeft(_pathLabel, new Rect(2f, yLama, RowW - 4f, 48f), 2f, y, RowW - 4f, 48f);
         }
 
         // ============================================================
@@ -196,8 +245,17 @@ namespace MiniBarHeroes
             return box;
         }
 
-        void SliderRow(RectTransform page, string label, float value, ref float y,
-                       UnityEngine.Events.UnityAction<float> onChange)
+        const float SliderW = 110f;
+
+        Slider SliderRow(RectTransform page, string label, float value, ref float y,
+                         UnityEngine.Events.UnityAction<float> onChange)
+        {
+            Text pct;
+            return SliderRow(page, label, value, ref y, onChange, out pct);
+        }
+
+        Slider SliderRow(RectTransform page, string label, float value, ref float y,
+                         UnityEngine.Events.UnityAction<float> onChange, out Text pctLabel)
         {
             Image box = Row(page, label, ref y, RowW * 0.45f);
 
@@ -211,9 +269,16 @@ namespace MiniBarHeroes
                 pct.text = Mathf.RoundToInt(v * 100f).ToString();
                 if (onChange != null) onChange(v);
             });
-            UIKit.Place((RectTransform)sl.transform,
+            RectTransform slRect = UIKit.Place((RectTransform)sl.transform,
                         new Vector2(1f, 0.5f), new Vector2(1f, 0.5f), new Vector2(1f, 0.5f),
-                        new Vector2(-54f, 0f), new Vector2(RowW * 0.36f, 12f));
+                        new Vector2(-54f, 0f), new Vector2(SliderW, 12f));
+            // Slider di scene yang masih selebar susunan lama ikut diperkecil,
+            // supaya label terpanjang tidak tertutup.
+            if (Mathf.Abs(slRect.sizeDelta.x - RowW * 0.36f) < 0.5f)
+                slRect.sizeDelta = new Vector2(SliderW, 12f);
+
+            pctLabel = pct;
+            return sl;
         }
 
         Button SmallButton(Image row, string caption, UnityEngine.Events.UnityAction act)
@@ -242,7 +307,7 @@ namespace MiniBarHeroes
                 _resetArmed = true;
                 UIKit.SetButtonCaption(_resetButton, "YAKIN?");
                 UIKit.SetButtonStyle(_resetButton, UISpriteFactory.ButtonActive(), UITheme.Bad);
-                App.Toast("Seluruh kemajuan akan dihapus. Tekan sekali lagi untuk konfirmasi.",
+                App.Toast("Semua kemajuan akan hilang. Tekan sekali lagi untuk memastikan.",
                           UITheme.Bad);
                 return;
             }
@@ -259,15 +324,46 @@ namespace MiniBarHeroes
             GameSettings s = Profile.settings;
             if (_startupToggle != null) _startupToggle.SetIsOnWithoutNotify(s.launchAtStartup);
             if (_pinToggle != null) _pinToggle.SetIsOnWithoutNotify(s.alwaysOnTop);
+            if (_ketebalanSlider != null)
+            {
+                float k = GameConfig.RapikanKetebalan(s.ketebalanArena);
+                _ketebalanSlider.SetValueWithoutNotify(k);
+                if (_ketebalanPct != null) _ketebalanPct.text = Mathf.RoundToInt(k * 100f).ToString();
+            }
 
             int scale = GameConfig.ClampDisplayScale(s.displayScale);
             if (_scaleButtons != null)
                 for (int i = 0; i < _scaleButtons.Length; i++)
                     UIKit.SetTabActive(_scaleButtons[i], i == scale);
             if (_scaleSizeLabel != null)
-                _scaleSizeLabel.text = "Ukuran pita arena: " +
-                                       GameConfig.WindowSizeForScale(scale).x + " x " +
-                                       GameConfig.ArenaHeightForScale(scale) + " piksel";
+            {
+                int dipakai = App.ActiveScaleIndex;
+                _scaleSizeLabel.text = "Ukuran arena: " +
+                                       GameConfig.ArenaWidthForScale(scale) + " x " +
+                                       GameConfig.ArenaHeightForScale(scale) + " piksel" +
+                                       (dipakai < scale && !Application.isEditor
+                                           ? " (layar terlalu pendek, dipakai " + GameConfig.DisplayScaleNames[dipakai] + ")"
+                                           : "");
+            }
+
+            if (_temaButtons != null)
+            {
+                for (int i = 0; i < _temaButtons.Length; i++)
+                {
+                    bool terkunci = i == GameConfig.TemaHijau && !Profile.mrRiusKalah;
+                    UIKit.SetTabActive(_temaButtons[i], i == UITheme.Tema);
+                    if (terkunci)
+                    {
+                        Text cap = UIKit.Caption(_temaButtons[i]);
+                        if (cap != null) cap.color = UITheme.TextFaint;
+                    }
+                    HoverInfo.Attach(_temaButtons[i].gameObject, "Tema " + GameConfig.NamaTema[i], UITheme.Gold,
+                                     terkunci ? "Masih terkunci. Temukan rahasia pembuat game untuk membukanya."
+                                              : i == GameConfig.TemaHijau
+                                                  ? "Seluruh panel menu berwarna hijau GameDev."
+                                                  : "Warna panel menu bawaan.");
+                }
+            }
 
             if (!_resetArmed && _resetButton != null)
             {
@@ -293,7 +389,7 @@ namespace MiniBarHeroes
     public class AboutScreen : UIScreen
     {
         static readonly string[] UntarNames =
-        { "logo_untar", "logo-untar-1", "logo-untar", "logo_untar_1" };
+        { "logo_untar_fti", "logo_untar", "logo-untar-1", "logo-untar", "logo_untar_1" };
 
         static readonly string[] GameDevNames =
         { "logo_gamedev", "GameDev_FTI_UNTAR_Logo", "logo-gamedev", "gamedev_fti_untar_logo" };
@@ -307,10 +403,15 @@ namespace MiniBarHeroes
         protected override void BuildBody()
         {
             float w  = BodyWidth;
-            float lw = (w - 12f) * 0.5f;
+            float lw = (w - 12f) * 0.5f;     // lebar kotak logo pada susunan lama
 
-            LogoBox("LogoUntar",   UntarNames,   "LOGO\nUNIVERSITAS\nTARUMANAGARA",   0f,        lw);
-            LogoBox("LogoGameDev", GameDevNames, "LOGO\nGAME DEVELOPMENT\nFTI UNTAR", lw + 12f, lw);
+            // Logo FTI UNTAR melebar, jadi kotaknya lebih lebar daripada kotak
+            // logo Game Development yang berbentuk persegi.
+            const float GameDevW = 95f, LogoGap = 10f;
+            float untarW = w - GameDevW - LogoGap;
+
+            LogoBox("LogoUntar",   UntarNames,   "LOGO\nFTI UNTAR",                   0f,                new Rect(0f, 0f, lw, 140f),        untarW);
+            LogoBox("LogoGameDev", GameDevNames, "LOGO\nGAME DEVELOPMENT\nFTI UNTAR", untarW + LogoGap, new Rect(lw + 12f, 0f, lw, 140f), GameDevW);
 
             // Logo permainan di kiri judul. Bila berkasnya belum ada, judul
             // kembali memakai seluruh lebar baris.
@@ -318,38 +419,38 @@ namespace MiniBarHeroes
             float tx = gameLogo != null ? 106f : 0f;
 
             Image logo = UIKit.NewImage(Body, "LogoPermainan", gameLogo, Color.white);
-            UIKit.TopLeft(logo, 0f, 150f, 96f, 64f);
+            UIKit.MoveTopLeft(logo, new Rect(0f, 150f, 96f, 64f), 0f, 110f, 96f, 64f);
             logo.preserveAspect = true;
             logo.raycastTarget  = false;
             logo.gameObject.SetActive(gameLogo != null);
 
             Text title = UIKit.Label(Body, GameConfig.GameTitle, 22, UITheme.Gold,
                                      TextAnchor.MiddleLeft, FontStyle.Bold);
-            UIKit.TopLeft(title, tx, 150f, w - tx, 28f);
+            UIKit.MoveTopLeft(title, new Rect(tx, 150f, w - tx, 28f), tx, 110f, w - tx, 28f);
 
             Text sub = UIKit.WrapLabel(Body,
-                "Permainan bermain peran dua dimensi yang berjalan sendiri di atas bilah tugas Windows",
+                "Game RPG 2D yang berjalan sendiri di atas taskbar Windows",
                 gameLogo != null ? UITheme.FontTiny : UITheme.FontSmall, UITheme.TextDim);
-            UIKit.TopLeft(sub, tx, 180f, w - tx, 36f);
+            UIKit.MoveTopLeft(sub, new Rect(tx, 180f, w - tx, 36f), tx, 140f, w - tx, 36f);
 
             Text body = UIKit.WrapLabel(Body,
                 "Versi " + GameConfig.GameVersion + "\n\n" +
-                "Penulis\n" + GameConfig.Author + "\n\n" +
+                "Dibuat oleh\n" + GameConfig.Author + "\n\n" +
                 "Dosen Pembimbing\n" + GameConfig.Advisor1 + "\n" + GameConfig.Advisor2 + "\n\n" +
                 "Perancang Visual\n" + GameConfig.ArtBy + "\n\n" +
                 GameConfig.Institution,
                 UITheme.FontSmall, UITheme.Text);
-            UIKit.TopLeft(body, 0f, 218f, w, 230f);
+            UIKit.MoveTopLeft(body, new Rect(0f, 218f, w, 230f), 0f, 178f, w, 270f);
 
             Button back = UIKit.TextButton(Body, "KEMBALI", UITheme.FontBody,
                                            delegate { App.OpenScreen(ScreenId.Settings); }, true);
             UIKit.TopLeft(back, 0f, 452f, 150f, 32f);
         }
 
-        void LogoBox(string name, string[] resourceNames, string placeholder, float x, float width)
+        void LogoBox(string name, string[] resourceNames, string placeholder, float x, Rect old, float width)
         {
             Image box = UIKit.Slot(Body, name);
-            UIKit.TopLeft(box, x, 0f, width, 140f);
+            UIKit.MoveTopLeft(box, old, x, 0f, width, 100f);
 
             // Alas terang supaya tulisan abu-abu pada logo UNTAR tetap terbaca
             // di atas jendela yang gelap.

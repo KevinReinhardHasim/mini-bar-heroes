@@ -1,0 +1,41 @@
+{
+  "catatan": "Tempel naskah pada kolom \"kisah\". Jangan ubah kolom \"id\". Baris baru ditulis \\n. Kolom \"gambar\" pada bagian desain adalah nama berkas di Assets/Resources/Art tanpa .png. Desain yang \"rahasia\": true baru tampil setelah Mr Rius dikalahkan.",
+
+  "pahlawan": [
+    { "id": "Tanker",  "nama": "Kapitan Jonker", "kisah": "" },
+    { "id": "Thrower", "nama": "Sultan Agung",   "kisah": "" },
+    { "id": "Warrior", "nama": "Sultan Ageng",   "kisah": "" }
+  ],
+
+  "babak": [
+    { "id": "1", "nama": "Benteng Holandia", "kisah": "" },
+    { "id": "2", "nama": "Teluk Banten",     "kisah": "" },
+    { "id": "3", "nama": "Pejongkoran",      "kisah": "" }
+  ],
+
+  "tokoh": [
+    { "id": "musuh_dekat_1", "nama": "Musuh Jarak Dekat", "kisah": "" },
+    { "id": "musuh_jauh_1",  "nama": "Musuh Jarak Jauh",  "kisah": "" },
+    { "id": "bos_1",         "nama": "Bos Babak 1",       "kisah": "" },
+    { "id": "musuh_dekat_2", "nama": "Musuh Jarak Dekat", "kisah": "" },
+    { "id": "musuh_jauh_2",  "nama": "Musuh Jarak Jauh",  "kisah": "" },
+    { "id": "bos_2",         "nama": "Bos Babak 2",       "kisah": "" },
+    { "id": "musuh_dekat_3", "nama": "Musuh Jarak Dekat", "kisah": "" },
+    { "id": "musuh_jauh_3",  "nama": "Musuh Jarak Jauh",  "kisah": "" },
+    { "id": "bos_3",         "nama": "Bos Babak 3",       "kisah": "" },
+    { "id": "mr_rius",       "nama": "Mr Rius",           "kisah": "Mr Rius adalah Darius Andana Haris, dosen pembimbing dari pembuat game Mini Bar Heroes sekaligus dosen GAMEDEV. Di DC GAMEDEV, beliau dikenal dengan julukan KAMISAMA.\n\nKini beliau menunggu di Portal Rahasia sebagai bos rahasia, menantang siapa saja yang berhasil menemukan Batu Segel GameDev." }
+  ],
+
+  "desain": [
+    { "id": "logo",         "nama": "Logo Mini Bar Heroes",       "gambar": "logo_mbh",                "rahasia": false, "kisah": "" },
+    { "id": "pahlawan",     "nama": "Desain Pahlawan",            "gambar": "full_Tanker",             "rahasia": false, "kisah": "" },
+    { "id": "peta",         "nama": "Desain Peta Babak",          "gambar": "map_1",                   "rahasia": false, "kisah": "" },
+    { "id": "musuh",        "nama": "Desain Musuh",               "gambar": "enemy_Melee_d1",          "rahasia": false, "kisah": "" },
+    { "id": "bos",          "nama": "Desain Bos",                 "gambar": "boss_1",                  "rahasia": false, "kisah": "" },
+    { "id": "perlengkapan", "nama": "Desain Perlengkapan",        "gambar": "equip_Senjata_Warrior_5", "rahasia": false, "kisah": "" },
+    { "id": "batu_magis",   "nama": "Desain Batu Magis",          "gambar": "gem_Delima_5",            "rahasia": false, "kisah": "" },
+    { "id": "batu_segel",   "nama": "Desain Batu Segel",          "gambar": "seal_Fajar",              "rahasia": false, "kisah": "" },
+    { "id": "batu_gamedev", "nama": "Desain Batu Segel GameDev",  "gambar": "seal_GameDev",            "rahasia": true,  "kisah": "" },
+    { "id": "mr_rius",      "nama": "Desain Mr Rius",             "gambar": "boss_rius",               "rahasia": true,  "kisah": "" }
+  ]
+}

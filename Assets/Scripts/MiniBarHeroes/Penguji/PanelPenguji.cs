@@ -190,7 +190,7 @@ namespace MiniBarHeroes
         void BuildKemajuan(Transform t)
         {
             Image buka = Kartu(t, "KartuBuka", Isi, 96f, "Buka kemajuan");
-            Text bInfo = UIKit.WrapLabel(buka.transform, "Menandai seluruh tahap tuntas pada tingkat yang dipilih, " +
+            Text bInfo = UIKit.WrapLabel(buka.transform, "Tandai semua tahap di tingkat yang dipilih sebagai selesai, " +
                                          "sehingga tingkat berikutnya ikut terbuka.", UITheme.FontTiny, UITheme.TextDim);
             UIKit.TopLeft(bInfo, 10f, 24f, 336f, 32f);
             Tombol(buka.transform, "Mudah", 10f, 62f, 108f, 26f, delegate { Penguji.BukaKemajuan(Difficulty.Easy); });
@@ -236,7 +236,7 @@ namespace MiniBarHeroes
 
         void BuildPertarungan(Transform t)
         {
-            Image cepat = Kartu(t, "KartuKecepatan", Isi, 64f, "Kecepatan permainan");
+            Image cepat = Kartu(t, "KartuKecepatan", Isi, 64f, "Kecepatan game");
             for (int i = 0; i < Speeds.Length; i++)
             {
                 float x = Speeds[i];
@@ -250,7 +250,7 @@ namespace MiniBarHeroes
             UIKit.TopLeft(kLbl, 10f, 28f, 250f, 22f);
             _kebalBtn = Tombol(hero.transform, "MATI", 270f, 26f, 76f, 26f,
                                delegate { Penguji.SetKebal(!Penguji.Kebal); Refresh(); });
-            Text jLbl = UIKit.Label(hero.transform, "LabelJeda", "Jeda kemampuan hanya 1 detik",
+            Text jLbl = UIKit.Label(hero.transform, "LabelJeda", "Waktu tunggu kemampuan hanya 1 detik",
                                     UITheme.FontTiny, UITheme.Text);
             UIKit.TopLeft(jLbl, 10f, 60f, 250f, 22f);
             _jedaBtn = Tombol(hero.transform, "MATI", 270f, 58f, 76f, 26f,
@@ -259,14 +259,14 @@ namespace MiniBarHeroes
             Image hasil = Kartu(t, "KartuHasil", Isi + 168f, 96f, "Hasil tahap");
             Tombol(hasil.transform, "MENANGKAN TAHAP", 10f, 26f, 165f, 26f, delegate { Penguji.MenangkanTahap(); });
             Tombol(hasil.transform, "KALAHKAN PAHLAWAN", 181f, 26f, 165f, 26f, delegate { Penguji.KalahkanPahlawan(); });
-            Text hInfo = UIKit.WrapLabel(hasil.transform, "Menangkan: sisa kuota musuh langsung dianggap kalah. " +
+            Text hInfo = UIKit.WrapLabel(hasil.transform, "Menangkan: sisa musuh langsung dianggap kalah. " +
                                          "Kalahkan: memunculkan layar Gugur.", UITheme.FontTiny, UITheme.TextDim);
             UIKit.TopLeft(hInfo, 10f, 58f, 336f, 32f);
 
             Image bos = Kartu(t, "KartuBos", Isi + 270f, 84f, "Bos");
             _ledakanBtn = Tombol(bos.transform, "PAKSA LEDAKAN BOS", 10f, 26f, 336f, 26f,
                                  delegate { Penguji.PaksaLedakan(); });
-            Text bInfo = UIKit.Label(bos.transform, "InfoBos", "Aktif hanya di tahap bos, setelah bos selesai masuk.",
+            Text bInfo = UIKit.Label(bos.transform, "InfoBos", "Hanya aktif di tahap bos, setelah bos muncul.",
                                      UITheme.FontTiny, UITheme.TextDim);
             UIKit.TopLeft(bInfo, 10f, 58f, 336f, 18f);
         }
@@ -275,7 +275,7 @@ namespace MiniBarHeroes
         {
             Image hadiah = Kartu(t, "KartuHadiah", Isi, 96f, "Hadiah Saat Ditinggal");
             Text hInfo = UIKit.WrapLabel(hadiah.transform, "Memunculkan jendela Hadiah Saat Ditinggal seolah " +
-                                         "permainan ditutup selama:", UITheme.FontTiny, UITheme.TextDim);
+                                         "game ditutup selama:", UITheme.FontTiny, UITheme.TextDim);
             UIKit.TopLeft(hInfo, 10f, 24f, 336f, 32f);
             string[] nama = { "30 menit", "2 jam", "8 jam" };
             float[]  detik = { 1800f, 7200f, 28800f };
@@ -294,6 +294,16 @@ namespace MiniBarHeroes
                                delegate { Yakin(_salinBtn, Penguji.SalinUlangDariAsli); });
             _awalBtn = Tombol(uji.transform, "MULAI DARI AWAL", 181f, 62f, 165f, 26f,
                               delegate { Yakin(_awalBtn, Penguji.MulaiDariAwal); });
+
+            // Easter egg GameDev (2026-12-02): diuji tanpa menunggu peluang 0,35%.
+            Image egg = Kartu(t, "KartuEasterEgg", Isi + 204f, 96f, "Easter egg GameDev");
+            Text eInfo = UIKit.WrapLabel(egg.transform, "Batu Segel GameDev jatuh 0,35% per musuh di tahap 3-3 " +
+                                         "Sulit. Tombol di bawah untuk menguji tanpa menunggu.", UITheme.FontTiny,
+                                         UITheme.TextDim);
+            UIKit.TopLeft(eInfo, 10f, 24f, 336f, 32f);
+            Tombol(egg.transform, "BERI BATU", 10f, 62f, 108f, 26f, delegate { Penguji.BeriBatuGameDev(); });
+            Tombol(egg.transform, "LAWAN MR RIUS", 124f, 62f, 108f, 26f, delegate { Penguji.LawanMrRius(); });
+            Tombol(egg.transform, "ULANG RAHASIA", 238f, 62f, 108f, 26f, delegate { Penguji.UlangRahasia(); });
         }
 
         // ============================================================

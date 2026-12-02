@@ -35,7 +35,7 @@ namespace MiniBarHeroes
         public bool  alwaysOnTop = true;
 
         // Skala tampilan: indeks GameConfig.DisplayScaleNames (0 = 1x, 1 = 1,5x,
-        // 2 = 2x). Simpanan lama yang belum punya isian ini mulai dari 1x.
+        // 2 = 2x). Permainan baru dan simpanan tanpa isian ini mulai dari 1,5x.
         public int   displayScale = GameConfig.DefaultDisplayScale;
 
         // Posisi jendela overlay hasil seretan pemain, beserta skala yang
@@ -50,10 +50,28 @@ namespace MiniBarHeroes
         // jendela menu terbuka ke bawah pita.
         public bool  windowArenaTop;
 
+        // Sejak 2026-11-06 arena lebih sempit daripada jendela, jadi yang
+        // disimpan adalah tepi kiri arena di layar (windowY tetap tepi atas
+        // jendela) beserta indeks skala yang berlaku. Simpanan lama hanya punya
+        // windowX dan dibaca sekali dengan ukuran lama.
+        public bool  hasStripPos;
+        public int   stripX;
+        public int   stripPosScale = -1;
+
+        // True setelah Panduan singkat pernah ditutup, sehingga tidak muncul sendiri lagi.
+        public bool  panduanDilihat;
+
         // Preferensi tampilan Inventory (Tabel 3.24).
         public int   invFilter;               // 0=Semua 1=Senjata 2=Armor 3=Gem 4=Key Item
-        public int   invSort;                 // 0=Rarity 1=Jenis 2=Terbaru
+        public int   invSort;                 // 0=Rarity 1=Jenis 2=Terbaru, -1=urutan seretan pemain
         public bool  invSortAscending;
+        // Tema tampilan panel menu (2026-12-02): GameConfig.TemaKlasik atau
+        // GameConfig.TemaHijau. Tema Hijau baru bisa dipilih setelah Mr Rius kalah.
+        public int   tema;
+
+        // Ketebalan arena (2026-12-02): 0,2 sampai 1. Simpanan lama tanpa isian
+        // ini dibaca 0 dan dirapikan SaveSystem menjadi 1 (pekat penuh).
+        public float ketebalanArena = GameConfig.KetebalanBawaan;
     }
 
     /// <summary>
@@ -88,6 +106,129 @@ namespace MiniBarHeroes
         // Statistik ringkas (untuk layar Death & About).
         public long totalKills;
         public long totalGoldEarned;
+
+        // ── Easter egg GameDev dan Ensiklopedia (2026-12-02) ─────────
+        /// <summary>True sejak Batu Segel GameDev pertama kali didapat.</summary>
+        public bool batuGameDev;
+
+        /// <summary>True setelah Mr Rius dikalahkan; Mr Rius hanya bisa dikalahkan sekali.</summary>
+        public bool mrRiusKalah;
+
+        /// <summary>
+        /// Koleksi Batu Magis: true bila jenis dan kelangkaan itu pernah didapat.
+        /// Indeks = jenis x 5 + kelangkaan.
+        /// </summary>
+        public bool[] gemDitemukan = new bool[TotalJenisGem];
+
+        public const int TotalJenisGem = 6 * 5;
+
+        static int GemIndex(GemType g, Rarity r)
+        {
+            return Mathf.Clamp((int)g, 0, 5) * 5 + Mathf.Clamp((int)r, 0, 4);
+        }
+
+        public bool GemDitemukan(GemType g, Rarity r)
+        {
+            return gemDitemukan != null && gemDitemukan.Length == TotalJenisGem && gemDitemukan[GemIndex(g, r)];
+        }
+
+        public void CatatGem(GemType g, Rarity r)
+        {
+            if (gemDitemukan == null || gemDitemukan.Length != TotalJenisGem)
+            {
+                bool[] baru = new bool[TotalJenisGem];
+                if (gemDitemukan != null)
+                    for (int i = 0; i < Mathf.Min(baru.Length, gemDitemukan.Length); i++) baru[i] = gemDitemukan[i];
+                gemDitemukan = baru;
+            }
+            gemDitemukan[GemIndex(g, r)] = true;
+        }
+
+        public int JumlahGemDitemukan()
+        {
+            int n = 0;
+            if (gemDitemukan == null) return 0;
+            for (int i = 0; i < gemDitemukan.Length; i++) if (gemDitemukan[i]) n++;
+            return n;
+        }
+
+        /// <summary>
+        /// Jumlah Batu Magis jenis dan kelangkaan ini yang dimiliki sekarang:
+        /// isi Tas ditambah yang terpasang pada perlengkapan.
+        /// </summary>
+        public int HitungGem(GemType g, Rarity r)
+        {
+            int n = 0;
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                ItemInstance it = inventory[i];
+                if (it.Kind == ItemKind.Gem && it.Gem == g && it.Tier == r) n += Mathf.Max(1, it.count);
+                if (it.Kind != ItemKind.Equipment || it.sockets == null) continue;
+                for (int s = 0; s < it.sockets.Length; s++)
+                {
+                    GemSocket so = it.sockets[s];
+                    if (so != null && so.filled && so.Type == g && so.Tier == r) n += Mathf.Max(1, it.count);
+                }
+            }
+            return n;
+        }
+
+        /// <summary>Mencatat seluruh Batu Magis yang sedang dimiliki, termasuk yang terpasang.</summary>
+        public void CatatSemuaGem()
+        {
+            for (int i = 0; i < inventory.Count; i++)
+            {
+                ItemInstance it = inventory[i];
+                if (it.Kind == ItemKind.Gem) CatatGem(it.Gem, it.Tier);
+                if (it.Kind != ItemKind.Equipment || it.sockets == null) continue;
+                for (int s = 0; s < it.sockets.Length; s++)
+                {
+                    GemSocket so = it.sockets[s];
+                    if (so != null && so.filled) CatatGem(so.Type, so.Tier);
+                }
+            }
+        }
+
+        /// <summary>
+        /// Memberikan Batu Segel GameDev. Batunya hanya ada satu, permanen, dan
+        /// tetap masuk walau Tas sedang penuh. Mengembalikan false bila sudah punya.
+        /// </summary>
+        public bool BeriBatuGameDev()
+        {
+            bool sudah = CountSeal(SealStone.GameDev) > 0;
+            batuGameDev = true;
+            if (sudah) return false;
+
+            ItemInstance it = ItemInstance.NewSeal(SealStone.GameDev);
+            it.uid   = nextUid++;
+            it.order = it.uid;
+            it.count = 1;
+            inventory.Add(it);
+            return true;
+        }
+
+        /// <summary>Merapikan status easter egg pada simpanan: batunya tepat satu bila sudah didapat.</summary>
+        public void RapikanRahasia()
+        {
+            int ada = CountSeal(SealStone.GameDev);
+            if (ada > 0) batuGameDev = true;
+
+            // Batu Segel GameDev memakai bingkai Mistis seperti Batu Segel lain.
+            for (int i = 0; i < inventory.Count; i++)
+                if (inventory[i].Permanen) inventory[i].rarity = (int)Rarity.Mistis;
+            if (batuGameDev && ada == 0) BeriBatuGameDev();
+            while (CountSeal(SealStone.GameDev) > 1)
+            {
+                ItemInstance lebih = null;
+                for (int i = inventory.Count - 1; i >= 0 && lebih == null; i--)
+                    if (inventory[i].Permanen) lebih = inventory[i];
+                if (lebih == null) break;
+                RemoveOne(lebih.uid);
+            }
+            if (!mrRiusKalah && settings != null) settings.tema = GameConfig.TemaKlasik;
+            if (settings != null)
+                settings.tema = Mathf.Clamp(settings.tema, GameConfig.TemaKlasik, GameConfig.TemaHijau);
+        }
 
         // ============================================================
         //  Pembuatan profil baru
@@ -164,6 +305,16 @@ namespace MiniBarHeroes
         public bool AddItem(ItemInstance item)
         {
             if (item == null) return false;
+
+            // Koleksi Batu Magis di Ensiklopedia mencatat setiap batu yang pernah didapat.
+            if (item.Kind == ItemKind.Gem) CatatGem(item.Gem, item.Tier);
+
+            // Batu Segel GameDev hanya satu dan selalu masuk walau Tas penuh.
+            if (item.Permanen)
+            {
+                BeriBatuGameDev();
+                return true;
+            }
 
             ItemInstance tumpukan = StackFor(item);
             if (tumpukan != null)
@@ -387,6 +538,9 @@ namespace MiniBarHeroes
         /// 1 Jenis, 2 Terbaru. Bawaannya menurun (Legenda ke Umum, paling baru
         /// lebih dulu); asc membalik arahnya.
         /// </summary>
+        /// <summary>Kode pengurutan untuk susunan Tas hasil seretan pemain.</summary>
+        public const int SortManual = -1;
+
         public static int CompareForSort(ItemInstance a, ItemInstance b, int mode, bool asc)
         {
             int r;
@@ -415,7 +569,9 @@ namespace MiniBarHeroes
         {
             RestackAll();
 
+            // Urutan hasil seretan pemain dibiarkan apa adanya.
             int mode = settings != null ? settings.invSort : 0;
+            if (mode == SortManual) return;
             bool asc = settings != null && settings.invSortAscending;
             inventory.Sort(delegate (ItemInstance a, ItemInstance b) { return CompareForSort(a, b, mode, asc); });
         }

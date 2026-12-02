@@ -35,6 +35,9 @@ public static class MiniBarHeroesValidator
         CheckRevisions();
         CheckLayout();
         CheckStacking();
+        CheckEasterEgg();
+        CheckKetebalan();
+        CheckLangit();
 
         if (_fail == 0) Debug.Log("[MBH] SEMUA PEMERIKSAAN LULUS.");
         else Debug.LogError("[MBH] TOTAL GAGAL: " + _fail);
@@ -230,11 +233,14 @@ public static class MiniBarHeroesValidator
         Near("Harga jual Legenda", GameConfig.SellPrice[4], 2000);
         Near("Biaya Synthesis Umum", GameConfig.SynthesisCost[0], 5000);
         Near("Biaya Removal Legenda", GameConfig.RemovalCost[4], 5000);
-        // Tabel 3.26: peluang Synthesis 60% pada setiap tingkat.
+        // Peluang Synthesis menurun per tingkat sejak 2026-10-29; Mistis ke
+        // Legenda tinggal 5% sejak 2026-10-30 (60/50/35/5%).
         Near("Synthesis Umum",   LootSystem.SynthesisChance(Rarity.Umum)   * 100f, 60f, 0.01f);
-        Near("Synthesis Langka", LootSystem.SynthesisChance(Rarity.Langka) * 100f, 60f, 0.01f);
-        Near("Synthesis Unik",   LootSystem.SynthesisChance(Rarity.Unik)   * 100f, 60f, 0.01f);
-        Near("Synthesis Mistis", LootSystem.SynthesisChance(Rarity.Mistis) * 100f, 60f, 0.01f);
+        Near("Synthesis Langka", LootSystem.SynthesisChance(Rarity.Langka) * 100f, 50f, 0.01f);
+        Near("Synthesis Unik",   LootSystem.SynthesisChance(Rarity.Unik)   * 100f, 35f, 0.01f);
+        Near("Synthesis Mistis", LootSystem.SynthesisChance(Rarity.Mistis) * 100f, 5f, 0.01f);
+        // Rata-rata satu barang Legenda tiap 1000 Peti Harta Biasa (2026-10-30).
+        Near("Legenda peti biasa", GameConfig.ChestRarityBiasa[(int)Rarity.Legenda] * 1000f, 1f, 0.001f);
 
         // Setiap equipment memiliki 2 slot dekorasi pada tingkat rarity mana pun.
         for (int r = 0; r < 5; r++)
@@ -409,35 +415,47 @@ public static class MiniBarHeroesValidator
         else if (legend.r <= legend.g || legend.g <= legend.b) Fail("Warna Legenda harus jingga.");
         else Debug.Log("[MBH] OK  Warna kelangkaan abu, hijau, biru, ungu, jingga");
 
-        // Frame animasi pahlawan: 2 frame jalan dan 2 frame serang.
+        // Frame animasi pahlawan: 4 frame jalan dan 2 frame serang.
         foreach (HeroClass k in System.Enum.GetValues(typeof(HeroClass)))
         {
             string key = SpriteFactory.HeroKey(k);
             int walk = SpriteFactory.Frames(key, "walk").Length;
             int atk  = SpriteFactory.Frames(key, "attack").Length;
-            if (walk != 2 || atk != 2)
+            if (walk != 4 || atk != 2)
                 Fail(GameDatabase.Hero(k).Name + " punya " + walk + " frame jalan dan " + atk + " frame serang.");
             else
-                Debug.Log("[MBH] OK  " + GameDatabase.Hero(k).Name + " 2 frame jalan, 2 frame serang");
+                Debug.Log("[MBH] OK  " + GameDatabase.Hero(k).Name + " 4 frame jalan, 2 frame serang");
             if (SpriteFactory.Portrait(k) == SpriteFactory.Hero(k))
                 Fail("Potret " + GameDatabase.Hero(k).Name + " tidak ditemukan.");
+            if (SpriteFactory.FullRender(k) == SpriteFactory.Hero(k))
+                Fail("Full render " + GameDatabase.Hero(k).Name + " tidak ditemukan.");
+            else
+                Debug.Log("[MBH] OK  Full render " + GameDatabase.Hero(k).Name + " ada");
         }
 
-        // Musuh dan bos tiap babak; babak tanpa gambar meminjam gambar babak 1.
+        // Ikon koin Emas dan bola Pengalaman dipakai HUD dan animasi jatuhan musuh.
+        if (Resources.Load<Sprite>("Art/ui_emas") == null || Resources.Load<Sprite>("Art/ui_pengalaman") == null)
+            Fail("Ikon ui_emas atau ui_pengalaman tidak ditemukan.");
+        else
+            Debug.Log("[MBH] OK  Ikon koin Emas dan bola Pengalaman ada");
+
+        // Musuh dan bos tiap babak memakai gambarnya sendiri (aset Drive 2026-10-26),
+        // dan setiap musuh punya animasi jalan agar tidak meluncur diam.
         for (int d = 1; d <= GameConfig.DungeonCount; d++)
         {
             string melee  = SpriteFactory.EnemyArtKey(EnemyClass.Melee, d);
             string ranged = SpriteFactory.EnemyArtKey(EnemyClass.Ranged, d);
             string boss   = SpriteFactory.BossArtKey(d);
-            if (melee == null || ranged == null || boss == null)
-                Fail("Babak " + d + " belum punya gambar musuh atau bos.");
+            if (melee != "enemy_Melee_d" + d || ranged != "enemy_Ranged_d" + d || boss != "boss_" + d)
+                Fail("Babak " + d + " belum memakai gambar musuh atau bosnya sendiri: " + melee + ", " + ranged + ", " + boss);
             else
                 Debug.Log("[MBH] OK  Babak " + d + ": " + melee + ", " + ranged + ", " + boss);
+            Near("Frame jalan " + melee, SpriteFactory.Frames(melee, "walk").Length, 4);
+            Near("Frame jalan " + ranged, SpriteFactory.Frames(ranged, "walk").Length, 4);
+            Near("Frame serang " + ranged, SpriteFactory.Frames(ranged, "attack").Length, 2);
+            Near("Frame serang " + boss, SpriteFactory.Frames(boss, "attack").Length, 2);
         }
-        Near("Frame jalan musuh jarak dekat", SpriteFactory.Frames("enemy_Melee_d1", "walk").Length, 2);
-        Near("Frame serang musuh jarak jauh", SpriteFactory.Frames("enemy_Ranged_d1", "attack").Length, 2);
         Near("Frame Ledakan bos babak 1", SpriteFactory.Frames("boss_1", "ultimate").Length, 2);
-        if (SpriteFactory.BossArtKey(3) != "boss_1") Fail("Bos babak 3 harus meminjam gambar bos babak 1.");
 
         // Tombak lemparan Sultan Agung.
         Sprite spear = SpriteFactory.Spear();
@@ -456,8 +474,9 @@ public static class MiniBarHeroesValidator
             foreach (GemType g in System.Enum.GetValues(typeof(GemType)))
                 if (SpriteFactory.GemTile(g, r) != null) ubin++;
         }
-        // 7 jenis perlengkapan dan 5 Batu Magis (Delima belum punya gambar), x 5 tingkat.
-        Near("Ubin ikon bergambar", ubin, 60);
+        // 7 jenis perlengkapan dan 6 Batu Magis x 5 tingkat. Ubin Delima dari
+        // Drive dipasang 2026-10-30.
+        Near("Ubin ikon bergambar", ubin, 65);
 
         ItemInstance contoh = ItemInstance.NewGem(GemType.Nilam, Rarity.Mistis);
         Sprite ikon = UIKit.IconSprite(contoh);
@@ -474,6 +493,179 @@ public static class MiniBarHeroesValidator
         "Speed", "Critical", "Movement", "Health", "Volume", "Music", "Window",
         "Scale", "English", "Language"
     };
+
+    // ── Ensiklopedia, tema, dan easter egg GameDev (2026-12-02) ─────
+    static void CheckEasterEgg()
+    {
+        int gagalAwal = _fail;
+
+        if (GameDatabase.SealNames.Length != 4 ||
+            GameDatabase.SealNames[(int)SealStone.GameDev] != "Batu Segel GameDev")
+            Fail("Nama Batu Segel GameDev belum terdaftar.");
+
+        if (Resources.Load<Sprite>("Art/seal_GameDev") == null) Fail("Gambar seal_GameDev belum ada.");
+        if (Resources.Load<Sprite>("Art/" + GameConfig.MrRiusArt) == null) Fail("Gambar Mr Rius belum ada.");
+        if (SpriteFactory.Frames(GameConfig.MrRiusArt, "attack").Length != 2)
+            Fail("Mr Rius harus punya 2 frame serang.");
+        if (SpriteFactory.Frames(GameConfig.MrRiusArt, "ultimate").Length != 2)
+            Fail("Mr Rius harus punya 2 frame Ledakan.");
+        Sprite rius = SpriteFactory.BossRius();
+        if (rius != null && Mathf.Abs(rius.pivot.y) > 0.5f) Fail("Pivot Mr Rius harus di bawah (kaki).");
+
+        KisahDatabase.Muat();
+        KisahData k = KisahDatabase.Data;
+        if (k.pahlawan.Length != 3 || k.babak.Length != 3 || k.tokoh.Length != 10 || k.desain.Length < 8)
+            Fail("Isi kisah.json tidak lengkap: pahlawan " + k.pahlawan.Length + ", babak " + k.babak.Length +
+                 ", tokoh " + k.tokoh.Length + ", desain " + k.desain.Length);
+        foreach (HeroClass hc in System.Enum.GetValues(typeof(HeroClass)))
+        {
+            bool ada = false;
+            for (int i = 0; i < k.pahlawan.Length; i++) if (k.pahlawan[i].id == hc.ToString()) ada = true;
+            if (!ada) Fail("kisah.json belum punya pahlawan " + hc);
+        }
+        for (int i = 0; i < k.desain.Length; i++)
+            if (!string.IsNullOrEmpty(k.desain[i].gambar) && SpriteFactory.Art(k.desain[i].gambar) == null)
+                Fail("Gambar desain \"" + k.desain[i].gambar + "\" tidak ada di Resources/Art.");
+
+        StatBlock bos3 = DamageMath.BossStats(3, GameConfig.BossStageIndex, Difficulty.Hard);
+        StatBlock mr   = DamageMath.MrRiusStats();
+        Near("Nyawa Mr Rius = 2x bos Babak 3 Sulit", mr.MaxHp, bos3.MaxHp * 2f);
+        Near("Serangan Mr Rius = 2x bos Babak 3 Sulit", mr.Attack, bos3.Attack * 2f);
+
+        float biasa = GameConfig.ChestDropChanceRegular * GameConfig.ChestContentWeights[2];
+        Near("Peluang Batu Segel GameDev (permil) = 1/10 Batu Segel biasa", GameConfig.PeluangBatuGameDev * 1000f,
+             biasa * 100f);
+
+        PlayerProfile p = PlayerProfile.CreateNew();
+        // Peti Harta tidak pernah menumpuk, jadi 150 peti membuat Tas penuh.
+        for (int i = 0; i < GameConfig.InventoryCapacity; i++) p.AddItem(ItemInstance.NewChest(ChestType.Biasa));
+        if (!p.InventoryFull) Fail("Uji Tas penuh tidak berhasil memenuhi Tas.");
+        p.AddItem(ItemInstance.NewSeal(SealStone.GameDev));
+        p.AddItem(ItemInstance.NewSeal(SealStone.GameDev));
+        Near("Batu Segel GameDev masuk walau Tas penuh, tetap satu", p.CountSeal(SealStone.GameDev), 1);
+        if (!p.batuGameDev) Fail("Status Batu Segel GameDev tidak tercatat.");
+        ItemInstance batu = null;
+        for (int i = 0; i < p.inventory.Count; i++) if (p.inventory[i].Permanen) batu = p.inventory[i];
+        if (batu == null || batu.SellValue() != 0) Fail("Batu Segel GameDev harus permanen dan tidak bisa dijual.");
+        if (batu != null)
+        {
+            // Sebelum Mr Rius kalah batunya seperti Batu Segel biasa; penjelasan
+            // easter egg dan statusnya sebagai hadiah baru muncul setelah menang.
+            string sebelum = batu.Tooltip(false), sesudah = batu.Tooltip(true);
+            if (sebelum.IndexOf("easter egg", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                Fail("Keterangan Batu Segel GameDev membocorkan easter egg sebelum Mr Rius kalah.");
+            if (sesudah.IndexOf("easter egg", System.StringComparison.OrdinalIgnoreCase) < 0 ||
+                sesudah.IndexOf("hadiah", System.StringComparison.OrdinalIgnoreCase) < 0)
+                Fail("Keterangan Batu Segel GameDev setelah Mr Rius kalah belum menyebut easter egg dan hadiah.");
+            if (batu.Tier != Rarity.Mistis) Fail("Batu Segel GameDev harus berbingkai Mistis seperti Batu Segel lain.");
+        }
+
+        PlayerProfile g = PlayerProfile.CreateNew();
+        g.AddItem(ItemInstance.NewGem(GemType.Nilam, Rarity.Unik));
+        g.AddItem(ItemInstance.NewGem(GemType.Nilam, Rarity.Unik));
+        if (!g.GemDitemukan(GemType.Nilam, Rarity.Unik)) Fail("Koleksi Batu Magis tidak mencatat Nilam Unik.");
+        Near("Koleksi Batu Magis: jenis ditemukan", g.JumlahGemDitemukan(), 1);
+        Near("Koleksi Batu Magis: Nilam Unik dimiliki", g.HitungGem(GemType.Nilam, Rarity.Unik), 2);
+
+        UITheme.Pakai(GameConfig.TemaHijau);
+        bool hijau = UITheme.PanelFill == UITheme.Hijau.PanelFill;
+        UITheme.Pakai(GameConfig.TemaKlasik);
+        if (!hijau || UITheme.PanelFill != UITheme.Klasik.PanelFill) Fail("Pergantian tema panel tidak bekerja.");
+
+        PlayerProfile t = PlayerProfile.CreateNew();
+        t.settings.tema = GameConfig.TemaHijau;
+        t.RapikanRahasia();
+        Near("Tema Hijau terkunci sebelum Mr Rius kalah", t.settings.tema, GameConfig.TemaKlasik);
+
+        if (_fail == gagalAwal) Debug.Log("[MBH] OK  Ensiklopedia, tema, dan easter egg GameDev");
+    }
+
+    // ── Ketebalan arena (2026-12-02) ────────────────────────────────
+    static void CheckKetebalan()
+    {
+        int gagalAwal = _fail;
+
+        if (Resources.Load<Shader>(GameConfig.KetebalanShader) == null)
+            Fail("Shader penipis arena belum ada: Resources/" + GameConfig.KetebalanShader);
+
+        Near("Ketebalan profil baru", PlayerProfile.CreateNew().settings.ketebalanArena, 1f, 0.001f);
+        GameSettings lama = JsonUtility.FromJson<GameSettings>("{\"tema\":0}");
+        Near("Ketebalan simpanan lama", GameConfig.RapikanKetebalan(lama.ketebalanArena), 1f, 0.001f);
+        Near("Ketebalan kosong jadi pekat", GameConfig.RapikanKetebalan(0f), 1f, 0.001f);
+        Near("Ketebalan paling tipis", GameConfig.RapikanKetebalan(0.05f), 0.2f, 0.001f);
+        Near("Ketebalan paling pekat", GameConfig.RapikanKetebalan(1.5f), 1f, 0.001f);
+
+        // Klik tembus per piksel: gambar arena yang ditipiskan tetap bisa diklik,
+        // langit tetap tembus, dan batas klik jendela menu tidak berubah.
+        if (!TaskbarOverlay.AlfaMengenai(0.2f, true, 0.2f)) Fail("Lantai arena setipis 20% tidak bisa diklik.");
+        if (TaskbarOverlay.AlfaMengenai(0f, true, 0.2f))    Fail("Langit menangkap klik saat arena tipis.");
+        if (TaskbarOverlay.AlfaMengenai(0.2f, false, 0.2f)) Fail("Ketebalan arena mengubah batas klik jendela menu.");
+        if (!TaskbarOverlay.AlfaMengenai(0.3f, true, 1f) || TaskbarOverlay.AlfaMengenai(0.2f, true, 1f))
+            Fail("Batas klik arena pekat berubah.");
+
+        // Di scene, penipis adalah anak lapisan HUD yang tersimpan mati tanpa material,
+        // supaya pratinjau Editor dan arena pekat tidak tertutup apa pun.
+        UnityEngine.SceneManagement.Scene scene =
+            UnityEditor.SceneManagement.EditorSceneManager.GetSceneByPath("Assets/Scenes/MiniBarHeroes.unity");
+        if (!scene.isLoaded)
+            scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/MiniBarHeroes.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+
+        UnityEngine.UI.Image penipis = null;
+        bool baris = false;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            foreach (Transform t in root.GetComponentsInChildren<Transform>(true))
+            {
+                if (t.name == "Ketebalan" && t.parent != null && t.parent.name == "Hud")
+                    penipis = t.GetComponent<UnityEngine.UI.Image>();
+                if (t.name == "Row_Ketebalan game") baris = true;
+            }
+        }
+        if (penipis == null) Fail("Penipis arena belum tertulis di lapisan HUD scene. Jalankan UpdateTree.");
+        else if (penipis.enabled || penipis.material != penipis.defaultMaterial)
+            Fail("Penipis arena di scene harus tersimpan mati dan tanpa material.");
+        if (!baris) Fail("Baris Ketebalan game belum ada di Pengaturan scene. Jalankan UpdateTree.");
+
+        if (_fail == gagalAwal) Debug.Log("[MBH] OK  Ketebalan arena 20%..100% dan klik tembusnya");
+    }
+
+    // ── Langit tanpa warna (2026-12-02) ─────────────────────────────
+    // Piksel beralfa 0 yang masih berwarna ditambahkan Windows ke aplikasi di
+    // belakang permainan, sehingga langit tampak biru. Kedua kamera harus
+    // membersihkan dengan hitam beralfa 0 di build.
+    static void CheckLangit()
+    {
+        int gagalAwal = _fail;
+
+        Color build = GameConfig.WarnaKosongKamera(false);
+        if (build.r != 0f || build.g != 0f || build.b != 0f || build.a != 0f)
+            Fail("Warna kosong kamera di build harus hitam beralfa 0, sekarang " + build);
+
+        UnityEngine.SceneManagement.Scene scene =
+            UnityEditor.SceneManagement.EditorSceneManager.GetSceneByPath("Assets/Scenes/MiniBarHeroes.unity");
+        if (!scene.isLoaded)
+            scene = UnityEditor.SceneManagement.EditorSceneManager.OpenScene(
+                "Assets/Scenes/MiniBarHeroes.unity", UnityEditor.SceneManagement.OpenSceneMode.Additive);
+
+        Color editor = GameConfig.WarnaKosongKamera(true);
+        int kamera = 0;
+        foreach (GameObject root in scene.GetRootGameObjects())
+        {
+            foreach (Camera cam in root.GetComponentsInChildren<Camera>(true))
+            {
+                kamera++;
+                Color c = cam.backgroundColor;
+                if (Mathf.Abs(c.r - editor.r) > 0.01f || Mathf.Abs(c.g - editor.g) > 0.01f ||
+                    Mathf.Abs(c.b - editor.b) > 0.01f || Mathf.Abs(c.a - editor.a) > 0.01f)
+                    Fail("Kamera " + cam.name + " belum memakai warna kosong yang sama (" + c +
+                         "). Jalankan UpdateTree.");
+            }
+        }
+        if (kamera != 2) Fail("Scene harus punya 2 kamera (ClearCamera dan MainCamera), ada " + kamera + ".");
+
+        if (_fail == gagalAwal) Debug.Log("[MBH] OK  Langit arena tanpa warna sisa di kedua kamera");
+    }
 
     static void CheckBahasa()
     {
@@ -564,6 +756,47 @@ public static class MiniBarHeroesValidator
         }
         if (!uvOk) Fail("Ada simpul stage yang jatuh di luar bidang peta.");
         else Debug.Log("[MBH] OK  Kesepuluh simpul stage berada di dalam peta");
+
+        // Portal 2026-11-11: peta, tab, dan ikon Batu Segel dari perancang visual.
+        for (int d = 1; d <= GameConfig.DungeonCount; d++)
+        {
+            if (Resources.Load<Sprite>("Art/map_" + d) == null || Resources.Load<Sprite>("Art/map_tab_" + d) == null)
+                Fail("Gambar peta atau tab Babak " + d + " dari Drive belum terpasang.");
+            else Debug.Log("[MBH] OK  Peta dan tab Babak " + d + " memakai gambar Drive");
+        }
+        foreach (SealStone ss in new[] { SealStone.Fajar, SealStone.Senja, SealStone.Purnama })
+        {
+            if (Resources.Load<Sprite>("Art/seal_" + ss) == null) Fail("Ikon " + ss + " dari Drive belum terpasang.");
+            else Debug.Log("[MBH] OK  Ikon Batu Segel " + ss + " memakai gambar Drive");
+        }
+
+        // Simpul pada peta bergambar: tetap di dalam bidang peta (350 x 372) dan
+        // tidak saling menindih, juga ketika salah satunya bercincin emas (+10).
+        const float FieldW = 350f, FieldH = 372f;
+        for (int d = 1; d <= GameConfig.DungeonCount; d++)
+        {
+            bool inside = true;
+            float worst = float.MaxValue;
+            for (int i = 0; i < GameConfig.StagesPerDungeon; i++)
+            {
+                float ri = (i == GameConfig.BossStageIndex - 1 ? 38f : 30f) * 0.5f;
+                Vector2 a = SpriteFactory.MapNodeUv(d, i);
+                if (a.x * FieldW < ri + 5f || (1f - a.x) * FieldW < ri + 5f ||
+                    a.y * FieldH < ri || (1f - a.y) * FieldH < ri) inside = false;
+                for (int j = i + 1; j < GameConfig.StagesPerDungeon; j++)
+                {
+                    float rj = (j == GameConfig.BossStageIndex - 1 ? 38f : 30f) * 0.5f;
+                    Vector2 b = SpriteFactory.MapNodeUv(d, j);
+                    float dist = Vector2.Distance(new Vector2(a.x * FieldW, a.y * FieldH),
+                                                  new Vector2(b.x * FieldW, b.y * FieldH));
+                    worst = Mathf.Min(worst, dist - (ri + rj + 5f));
+                }
+            }
+            if (!inside) Fail("Ada simpul Babak " + d + " yang keluar dari bidang peta.");
+            else if (worst < 0f) Fail("Simpul Babak " + d + " saling menindih (" + worst.ToString("0.0") + ").");
+            else Debug.Log("[MBH] OK  Simpul Babak " + d + " di atas jalan peta, tidak menindih (sisa " +
+                           worst.ToString("0.0") + ")");
+        }
 
         // Cube: ikon keempat modenya.
         for (int m = 0; m < 4; m++)
@@ -702,7 +935,13 @@ public static class MiniBarHeroesValidator
     // ── Tata letak jendela overlay ──────────────────────────────────
     static void CheckLayout()
     {
-        Near("Lebar arena", GameConfig.ArenaWidthPx, 1220);
+        // Arena dipersempit menjadi 690 px pada 2026-11-06; jendela tetap 1220 px
+        // karena tiga jendela menu berderet di atasnya. Pasir setinggi chip HUD.
+        Near("Lebar arena", GameConfig.ArenaWidthPx, 690);
+        Near("Lebar jendela", GameConfig.WindowWidthPx, 1220);
+        Near("Tinggi arena", GameConfig.ArenaHeightPx, 174);
+        Near("Tinggi pasir = chip HUD + jarak atas-bawah", GameConfig.GroundBandPx,
+             GameConfig.HudStripHeight + 2f * GameConfig.HudStripTopPad, 0.01f);
         Near("Tinggi jendela",
              GameConfig.WindowHeightPx, GameConfig.ArenaHeightPx + GameConfig.PanelHeightPx);
 
@@ -736,10 +975,11 @@ public static class MiniBarHeroesValidator
         else
             Debug.Log("[MBH] OK  Tulisan pita arena " + UITheme.HudFontBig + " > tulisan menu " + UITheme.FontBody);
 
-        // Skala tampilan yang disetujui: 1x = setengah ukuran rancangan,
-        // 1,5x = tiga perempatnya, 2x = ukuran rancangan 1220 x 780.
-        int[,] window = { { 610, 390 }, { 915, 585 }, { 1220, 780 } };
-        int[]  strip  = { 90, 135, 180 };
+        // Skala tampilan yang disetujui 2026-11-06: 1x = 0,7, 1,5x = 0,85, dan
+        // 2x = ukuran rancangan 1220 x 774 dengan arena 690 x 174.
+        int[,] window = { { 854, 542 }, { 1037, 658 }, { 1220, 774 } };
+        int[]  strip  = { 122, 148, 174 };
+        int[]  stripW = { 483, 586, 690 };
         string[] names = { "1x", "1,5x", "2x" };
         if (GameConfig.DisplayScaleNames.Length != 3)
             Fail("Jumlah pilihan skala tampilan " + GameConfig.DisplayScaleNames.Length + ", harusnya 3.");
@@ -751,35 +991,50 @@ public static class MiniBarHeroesValidator
             Near("Skala " + names[i] + " lebar jendela", size.x, window[i, 0]);
             Near("Skala " + names[i] + " tinggi jendela", size.y, window[i, 1]);
             Near("Skala " + names[i] + " tinggi pita arena", GameConfig.ArenaHeightForScale(i), strip[i]);
+            Near("Skala " + names[i] + " lebar pita arena", GameConfig.ArenaWidthForScale(i), stripW[i]);
         }
-        Near("Skala awal permainan baru (0 = 1x)", new GameSettings().displayScale, 0f);
-        Near("Skala simpanan lama tanpa isian skala (0 = 1x)",
-             JsonUtility.FromJson<GameSettings>("{\"masterVolume\":0.5}").displayScale, 0f);
+        Near("Skala awal permainan baru (1 = 1,5x)", new GameSettings().displayScale, 1f);
+        Near("Skala simpanan tanpa isian skala (1 = 1,5x)",
+             JsonUtility.FromJson<GameSettings>("{\"masterVolume\":0.5}").displayScale, 1f);
+        Near("Panduan belum dilihat pada permainan baru", new GameSettings().panduanDilihat ? 1f : 0f, 0f);
+        Near("Peti terbuka sendiri setelah (detik)", GameApp.PetiOtomatisDetik, 40f, 0.01f);
+        Near("Hadiah Saat Ditinggal tertutup sendiri setelah (detik)", OfflineRewardScreen.AutoCloseSeconds, 30f, 0.01f);
+        Near("Tahap diulang setelah gugur (detik)", GameApp.GugurDelay, 6f, 0.01f);
         Near("Skala 2x terbaca kembali dari simpanan",
              JsonUtility.FromJson<GameSettings>(JsonUtility.ToJson(new GameSettings { displayScale = 2 })).displayScale, 2f);
         Near("Skala di luar batas dijepit", GameConfig.ClampDisplayScale(7), 2f);
 
         // Ganti skala 2x -> 1x: pita tetap menempel ke tepi layar terdekat
-        // (di Editor layar dianggap 1920 x 1080).
+        // (di Editor layar dianggap 1920 x 1080). Posisi yang dipakai adalah
+        // tepi kiri arena dan tepi atas jendela.
         GameObject tmp = new GameObject("UjiOverlay");
         try
         {
             TaskbarOverlay ov = tmp.AddComponent<TaskbarOverlay>();
-            ov.Apply(1220, 780);
-            ov.ArenaHeightPx = 180;
+            ov.Apply(1220, 774);
+            ov.ArenaHeightPx = 174;
+            ov.ArenaWidthPx  = 690;
             int nx, ny;
 
             // Posisi awal di kanan bawah: ujung kanan dan sisi bawah pita tetap.
-            ov.PlaceAt(1920 - 1220 - GameConfig.DefaultMarginRightPx, 1040 - 780);
-            ov.PositionAfterResize(610, 390, 90, out nx, out ny);
-            Near("Skala ke 1x di kanan bawah, x", nx, 1298);
-            Near("Skala ke 1x di kanan bawah, y", ny, 650);
+            ov.PlaceAt(1920 - 690 - GameConfig.DefaultMarginRightPx, 1040 - 774);
+            Near("Arena di kanan bawah: jendela mulai di x", ov.WindowX, 1920 - 12 - 1220);
+            ov.PositionAfterResize(542, 483, 122, out nx, out ny);
+            Near("Skala ke 1x di kanan bawah, x", nx, 1920 - 12 - 483);
+            Near("Skala ke 1x di kanan bawah, y", ny, 1040 - 542);
 
-            // Pita diseret ke kiri atas: ujung kiri dan sisi atas pita tetap.
+            // Pita diseret ke kiri atas: ujung kiri dan sisi atas pita tetap,
+            // dan jendela berhenti di tepi kiri layar sehingga arena bergeser di dalamnya.
             ov.PlaceAt(10, -600);
-            ov.PositionAfterResize(610, 390, 90, out nx, out ny);
+            Near("Arena di kiri layar: jendela berhenti di x", ov.WindowX, 0f);
+            ov.PositionAfterResize(542, 483, 122, out nx, out ny);
             Near("Skala ke 1x di kiri atas, x", nx, 10);
-            Near("Skala ke 1x di kiri atas, y", ny, -300);
+            Near("Skala ke 1x di kiri atas, y", ny, -420);
+
+            // Letak jendela untuk letak arena tertentu: arena rata kanan di dalam jendela.
+            Near("Jendela untuk arena di x 1218", TaskbarOverlay.WindowXForArena(1218, 1220, 690, 1920), 688);
+            Near("Jendela untuk arena di x 10", TaskbarOverlay.WindowXForArena(10, 1220, 690, 1920), 0);
+            Near("Jendela untuk arena di x 600", TaskbarOverlay.WindowXForArena(600, 1220, 690, 1920), 70);
 
             // Batas layar: seluruh pita arena selalu berada di dalam layar.
             int bx, by;
@@ -813,6 +1068,31 @@ public static class MiniBarHeroesValidator
         {
             Object.DestroyImmediate(tmp);
         }
+
+        // Jendela menu selalu di tengah arena (2026-11-07). Kanvas 1920 satuan:
+        // arena di pojok kanan, lalu arena di tengah layar.
+        float tg, kr, kn;
+        UIScreen.SusunX(1920f, 1920f - 12f - 345f, true, true, out tg, out kr, out kn);
+        Near("Arena di pojok kanan: Pahlawan di tengah arena", tg, 1373f, 0.5f);
+        Near("Arena di pojok kanan: Status menempel di kiri Pahlawan", kr, 981f, 0.5f);
+        Near("Arena di pojok kanan: Portal pindah ke kiri Status", kn, 589f, 0.5f);
+        UIScreen.SusunX(1920f, 960f, true, true, out tg, out kr, out kn);
+        Near("Arena di tengah layar: Pahlawan", tg, 770f, 0.5f);
+        Near("Arena di tengah layar: Status di kiri", kr, 378f, 0.5f);
+        Near("Arena di tengah layar: Portal di kanan", kn, 1162f, 0.5f);
+        UIScreen.SusunX(1920f, 1563f, false, true, out tg, out kr, out kn);
+        Near("Hanya Portal, arena di pojok kanan: Portal di kiri Pahlawan", kn, 981f, 0.5f);
+        UIScreen.SusunX(1220f, 875f, true, true, out tg, out kr, out kn);
+        Near("Kanvas sempit 1220: tiga jendela berderet, Status", kr, 48f, 0.5f);
+        Near("Kanvas sempit 1220: tiga jendela berderet, Pahlawan digeser", tg, 440f, 0.5f);
+        Near("Kanvas sempit 1220: tiga jendela berderet, Portal", kn, 832f, 0.5f);
+
+        // Emas yang banyak diringkas (2026-11-07).
+        Same("Emas di bawah 1 juta", UIKit.FormatGold(379816), "379.816");
+        Same("Emas 1,3 juta dibulatkan ke bawah", UIKit.FormatGold(1349999), "1,3 jt");
+        Same("Emas tepat 1 juta", UIKit.FormatGold(1000000), "1 jt");
+        Same("Emas 25,4 juta", UIKit.FormatGold(25480000), "25,4 jt");
+        Same("Emas 2,1 miliar", UIKit.FormatGold(2150000000L), "2,1 M");
 
         // Karakter harus muat di bawah pita HUD.
         float headroom = GameConfig.ArenaHeightPx - GameConfig.HudStripHeight
@@ -855,7 +1135,7 @@ public static class MiniBarHeroesValidator
                       "  garis pijak=" + ground + " px");
 
             if (floor != null)
-                Near("Garis pijak dungeon " + d, ground, floor.rect.height, 0.5f);
+                Near("Garis pijak dungeon " + d + " (setinggi pasir)", ground, GameConfig.GroundBandPx, 0.5f);
 
             // Karakter harus tetap muat antara garis pijak dan pita HUD.
             float room = GameConfig.ArenaHeightPx - GameConfig.HudStripHeight

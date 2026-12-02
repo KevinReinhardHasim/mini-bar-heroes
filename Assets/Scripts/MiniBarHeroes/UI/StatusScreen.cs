@@ -35,8 +35,8 @@ namespace MiniBarHeroes
         static readonly string[] StatNames =
         {
             "Nyawa", "Serangan", "Pertahanan", "Kecepatan Serang",
-            "Peluang Kritis", "Kerusakan Kritis", "Pengurangan Jeda",
-            "Kecepatan Gerak", "Kelit"
+            "Peluang Kritis", "Kekuatan Kritis", "Pengurang Waktu Tunggu",
+            "Kecepatan Gerak", "Peluang Menghindar"
         };
 
         // Tata letak, dalam satuan bidang rancangan 356 x 486.
@@ -193,7 +193,7 @@ namespace MiniBarHeroes
             float need = GameConfig.ExpToNextLevel(hs.Level);
             _expBar.fillAmount = need <= 0f ? 1f : Mathf.Clamp01((hs.exp - cum) / need);
             _expText.text = hs.Level >= GameConfig.MaxHeroLevel
-                ? "Pengalaman maksimum"
+                ? "Tingkat tertinggi"
                 : UIKit.FormatNumber((long)(hs.exp - cum)) + " / " + UIKit.FormatNumber((long)need) + " Pengalaman";
 
             for (int i = 0; i < StatOrder.Length; i++)
@@ -207,8 +207,8 @@ namespace MiniBarHeroes
                 bool decimals = t == StatType.AttackSpeed || t == StatType.MoveSpeed;
 
                 _statValue[i].text = percent
-                    ? (cdr ? "-" : "") + v.ToString("0.#") + "%"
-                    : (decimals ? v.ToString("0.#") : UIKit.FormatNumber(GameConfig.RoundDisplay(v)));
+                    ? (cdr ? "-" : "") + UIKit.FormatDecimal(v) + "%"
+                    : (decimals ? UIKit.FormatDecimal(v) : UIKit.FormatNumber(GameConfig.RoundDisplay(v)));
 
                 if (Mathf.Abs(d) < 0.05f)
                 {
@@ -218,8 +218,8 @@ namespace MiniBarHeroes
                 else
                 {
                     _statBonus[i].text = percent
-                        ? (cdr ? "-" : "+") + d.ToString("0.#") + "%"
-                        : "+" + (decimals ? d.ToString("0.#")
+                        ? (cdr ? "-" : "+") + UIKit.FormatDecimal(d) + "%"
+                        : "+" + (decimals ? UIKit.FormatDecimal(d)
                                           : UIKit.FormatNumber(GameConfig.RoundDisplay(d)));
                     _statBonus[i].color = UITheme.Good;
                 }
@@ -243,11 +243,11 @@ namespace MiniBarHeroes
 
                 // Efek dan jeda hanya muncul saat kotaknya di-hover.
                 HoverInfo.Attach(_skillBox[i].gameObject, sk.Name.ToUpperInvariant(), UITheme.Gold,
-                                 sk.Effect + "\n\nJeda dasar " +
-                                 sk.Cooldown.ToString("0.#") + " detik" +
+                                 sk.Effect + "\n\nWaktu tunggu dasar " +
+                                 UIKit.FormatDecimal(sk.Cooldown) + " detik" +
                                  (Mathf.Abs(cd - sk.Cooldown) > 0.05f
-                                    ? "\nJeda sekarang " + cd.ToString("0.#") + " detik" : "") +
-                                 "\n\nDilepaskan otomatis begitu jeda selesai.");
+                                    ? "\nWaktu tunggu sekarang " + UIKit.FormatDecimal(cd) + " detik" : "") +
+                                 "\n\nDipakai otomatis begitu waktu tunggu habis.");
             }
         }
     }

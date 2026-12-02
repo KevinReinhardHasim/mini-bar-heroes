@@ -56,8 +56,8 @@ namespace MiniBarHeroes
                 CritChance = 5f, CritDamage = 5f, MoveSpeed = 10f,
                 Range = GameConfig.RangeTanker,
                 Tint = new Color(0.85f, 0.30f, 0.25f),
-                Description = "Petarung berparang dan berperisai di barisan terdepan, dengan Nyawa " +
-                              "dan Pertahanan tertinggi tetapi serangan paling lambat."
+                Description = "Bersenjata parang dan perisai, berdiri paling depan. Nyawa dan Pertahanannya " +
+                              "paling tinggi, tetapi serangannya paling lambat."
             },
             new HeroDef
             {
@@ -68,8 +68,8 @@ namespace MiniBarHeroes
                 CritChance = 5f, CritDamage = 5f, MoveSpeed = 10f,
                 Range = GameConfig.RangeThrower,
                 Tint = new Color(0.86f, 0.66f, 0.26f),
-                Description = "Pelempar tombak jarak jauh dengan Kecepatan Serang tertinggi, tetapi " +
-                              "Nyawa dan Pertahanan paling rendah. Cocok di belakang."
+                Description = "Melempar tombak dari jauh dengan serangan paling cepat, tetapi Nyawa dan " +
+                              "Pertahanannya paling rendah. Cocok di barisan belakang."
             },
             new HeroDef
             {
@@ -80,8 +80,8 @@ namespace MiniBarHeroes
                 CritChance = 10f, CritDamage = 10f, MoveSpeed = 10f,
                 Range = GameConfig.RangeWarrior,
                 Tint = new Color(0.40f, 0.55f, 0.88f),
-                Description = "Pejuang bergolok Ciomas dengan Peluang dan Kerusakan Kritis " +
-                              "tertinggi. Pertahanannya tipis, cocok di barisan tengah."
+                Description = "Bersenjata Golok Ciomas dengan peluang dan kekuatan kritis paling tinggi. " +
+                              "Pertahanannya tipis, cocok di barisan tengah."
             }
         };
 
@@ -93,17 +93,17 @@ namespace MiniBarHeroes
         public static readonly SkillDef[] Skills =
         {
             new SkillDef { Id = "thrower_boost",  Owner = HeroClass.Thrower, Name = "Peningkatan Super",
-                           Effect = "Menggandakan Kecepatan Serang total (x2) selama 5 detik", Cooldown = 10f },
+                           Effect = "Kecepatan Serang jadi 2 kali lipat selama 5 detik", Cooldown = 10f },
             new SkillDef { Id = "thrower_pierce", Owner = HeroClass.Thrower, Name = "Tombak Tajam",
-                           Effect = "Tombak menembus dan mengenai seluruh musuh dalam satu garis lurus", Cooldown = 15f },
+                           Effect = "Tombak menembus dan mengenai semua musuh dalam satu garis lurus", Cooldown = 15f },
             new SkillDef { Id = "warrior_charge", Owner = HeroClass.Warrior, Name = "Pantang Mundur",
-                           Effect = "Menerjang barisan musuh dan memberi kerusakan x2 Serangan total", Cooldown = 20f },
+                           Effect = "Menerjang barisan musuh dengan kekuatan 2 kali lipat Serangan", Cooldown = 20f },
             new SkillDef { Id = "warrior_combo",  Owner = HeroClass.Warrior, Name = "Serangan Beruntun",
-                           Effect = "Menyerang 10 kali berturut-turut dengan Kecepatan Serang total x2", Cooldown = 25f },
+                           Effect = "Menyerang 10 kali beruntun dengan Kecepatan Serang 2 kali lipat", Cooldown = 25f },
             new SkillDef { Id = "tanker_guard",   Owner = HeroClass.Tanker,  Name = "Peningkatan Hebat",
-                           Effect = "Menggandakan Pertahanan total (x2) selama 5 detik", Cooldown = 10f },
+                           Effect = "Pertahanan jadi 2 kali lipat selama 5 detik", Cooldown = 10f },
             new SkillDef { Id = "tanker_barrage", Owner = HeroClass.Tanker,  Name = "Serangan Bertubi-tubi",
-                           Effect = "Menyerang 8 kali berturut-turut dengan Kecepatan Serang total x2", Cooldown = 15f }
+                           Effect = "Menyerang 8 kali beruntun dengan Kecepatan Serang 2 kali lipat", Cooldown = 15f }
         };
 
         public static List<SkillDef> SkillsOf(HeroClass k)
@@ -291,23 +291,47 @@ namespace MiniBarHeroes
             {
                 case GemType.Delima:   return "+Bonus Serangan";
                 case GemType.Selong:   return "+Kecepatan Serang";
-                case GemType.Zamrud:   return "-Jeda Kemampuan";
+                case GemType.Zamrud:   return "-Waktu Tunggu Kemampuan";
                 case GemType.Nilam:    return "+Kecepatan Gerak";
-                case GemType.Kalimaya: return "+Kerusakan Kritis";
-                default:               return "+Kelit";
+                case GemType.Kalimaya: return "+Kekuatan Kritis";
+                default:               return "+Peluang Menghindar";
             }
         }
 
         // ============================================================
         //  Batu Segel (Tabel 3.10)
         // ============================================================
-        public static readonly string[] SealNames = { "Batu Segel Fajar", "Batu Segel Senja", "Batu Segel Purnama" };
+        public static readonly string[] SealNames =
+        {
+            "Batu Segel Fajar", "Batu Segel Senja", "Batu Segel Purnama", "Batu Segel GameDev"
+        };
+
+        /// <summary>
+        /// Penjelasan Batu Segel GameDev yang tampil saat batunya diklik di Tas
+        /// (permintaan pemilik game, 2026-12-02). Hanya bisa dibaca setelah
+        /// Mr Rius dikalahkan; sebelum itu batunya tampil seperti Batu Segel biasa.
+        /// </summary>
+        public const string GameDevSealStory =
+            "Selamat, Mr Rius sudah kamu kalahkan! Batu ini adalah tanda bahwa kamu " +
+            "berhasil menemukan easter egg (rahasia tersembunyi) dari pembuat game " +
+            "Mini Bar Heroes.\n\n" +
+            "Batu ini juga bagian dari hadiah kemenanganmu, bersama Tema Hijau GameDev. " +
+            "Batu ini permanen: tidak bisa dijual dan tidak akan hilang.";
+
+        /// <summary>Keterangan singkat Batu Segel GameDev setelah Mr Rius dikalahkan.</summary>
+        public const string GameDevSealInfo =
+            "Tanda easter egg dari pembuat game dan bagian dari hadiah mengalahkan Mr Rius.\n" +
+            "Barang permanen: tidak bisa dijual dan tidak hilang.";
 
         public static string SealDescription(SealStone s)
         {
+            // Sebelum Mr Rius kalah, keterangannya sama seperti Batu Segel lain.
+            if (s == SealStone.GameDev)
+                return "Membuka Portal Rahasia.\nSetara kelangkaan Mistis.";
+
             int d = (int)s;
             return "Membuka tahap bos " + (d + 1) + "-10 (" + GameConfig.BossNames[d] + ").\n" +
-                   "Setara tingkat kelangkaan Mistis.";
+                   "Setara kelangkaan Mistis.";
         }
 
         // ============================================================
@@ -317,15 +341,15 @@ namespace MiniBarHeroes
         {
             switch (t)
             {
-                case StatType.MaxHp:       return "Nyawa Maks";
+                case StatType.MaxHp:       return "Nyawa Maksimal";
                 case StatType.Armor:       return "Pertahanan";
                 case StatType.BonusAttack: return "Bonus Serangan";
                 case StatType.AttackSpeed: return "Kecepatan Serang";
                 case StatType.CritChance:  return "Peluang Kritis";
-                case StatType.CritDamage:  return "Kerusakan Kritis";
-                case StatType.CooldownRed: return "Pengurangan Jeda";
+                case StatType.CritDamage:  return "Kekuatan Kritis";
+                case StatType.CooldownRed: return "Pengurang Waktu Tunggu";
                 case StatType.MoveSpeed:   return "Kecepatan Gerak";
-                default:                   return "Kelit";
+                default:                   return "Peluang Menghindar";
             }
         }
 
@@ -338,7 +362,7 @@ namespace MiniBarHeroes
         public static string FormatStat(StatType t, float v)
         {
             string sign = t == StatType.CooldownRed ? "-" : "+";
-            string num  = IsPercentStat(t) ? v.ToString("0.#") + "%" : v.ToString("0.#");
+            string num  = IsPercentStat(t) ? UIKit.FormatDecimal(v) + "%" : UIKit.FormatDecimal(v);
             return sign + num + " " + StatLabel(t);
         }
     }
