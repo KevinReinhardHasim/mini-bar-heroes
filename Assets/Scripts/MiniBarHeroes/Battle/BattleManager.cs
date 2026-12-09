@@ -453,6 +453,7 @@ namespace MiniBarHeroes
             {
                 // Mr Rius tidak termasuk kampanye: tahap 3-10 tidak ikut ditandai selesai.
                 _profile.mrRiusKalah = true;
+                _profile.RapikanRahasia();   // batunya menjadi Penghargaan GameDev UNTAR (uji alfa)
                 SaveSystem.Save(_profile);
                 if (OnStageCleared != null) OnStageCleared();
             }
@@ -499,15 +500,9 @@ namespace MiniBarHeroes
             GrantReward(drop, drop, killer);
             SpawnRewardDrops(enemy.transform.position, drop, killer);
 
-            // Easter egg GameDev: Batu Segel GameDev hanya jatuh di tahap 3-3
-            // Sulit, sekali seumur simpanan, dengan peluang 1/10 Batu Segel biasa.
-            if (!IsSecretStage && !isBoss && !_profile.batuGameDev &&
-                Dungeon == GameConfig.RahasiaBabak && Stage == GameConfig.RahasiaTahap &&
-                Diff == GameConfig.RahasiaKesulitan &&
-                UnityEngine.Random.value < GameConfig.PeluangBatuGameDev)
-            {
-                BeriBatuGameDev(enemy.transform.position);
-            }
+            // Uji alfa (2026-12-06): Batu Segel GameDev tidak lagi jatuh acak dari
+            // musuh. Batunya didapat dengan klik cepat 3 kali simpul tahap 3-3 di
+            // peta Portal tingkat Sulit (PortalScreen).
 
             ItemInstance chest = LootSystem.RollChestDrop(isBoss);
             if (chest != null)

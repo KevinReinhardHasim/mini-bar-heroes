@@ -312,16 +312,31 @@ namespace MiniBarHeroes
         /// Mr Rius dikalahkan; sebelum itu batunya tampil seperti Batu Segel biasa.
         /// </summary>
         public const string GameDevSealStory =
-            "Selamat, Mr Rius sudah kamu kalahkan! Batu ini adalah tanda bahwa kamu " +
-            "berhasil menemukan easter egg (rahasia tersembunyi) dari pembuat game " +
-            "Mini Bar Heroes.\n\n" +
-            "Batu ini juga bagian dari hadiah kemenanganmu, bersama Tema Hijau GameDev. " +
-            "Batu ini permanen: tidak bisa dijual dan tidak akan hilang.";
+            "Selamat, Mr Rius sudah kamu kalahkan! Batu Segel GameDev kini menjadi " +
+            "Penghargaan GameDev UNTAR, kenang-kenangan dari GameDev UNTAR karena kamu " +
+            "berhasil menuntaskan easter egg game Mini Bar Heroes.\n\n" +
+            "Penghargaan ini permanen: tidak bisa dijual dan tidak akan hilang.";
 
-        /// <summary>Keterangan singkat Batu Segel GameDev setelah Mr Rius dikalahkan.</summary>
+        /// <summary>Keterangan singkat Penghargaan GameDev UNTAR (setelah Mr Rius dikalahkan).</summary>
         public const string GameDevSealInfo =
-            "Tanda easter egg dari pembuat game dan bagian dari hadiah mengalahkan Mr Rius.\n" +
+            "Kenang-kenangan dari GameDev UNTAR karena berhasil mengalahkan Mr Rius.\n" +
             "Barang permanen: tidak bisa dijual dan tidak hilang.";
+
+        /// <summary>
+        /// Uji alfa (2026-12-06): nama Batu Segel GameDev setelah Mr Rius dikalahkan,
+        /// sebagai award kenang-kenangan dari GameDev UNTAR (permintaan pemilik game).
+        /// </summary>
+        public const string NamaPenghargaan = "Penghargaan GameDev UNTAR";
+
+        /// <summary>
+        /// Uji alfa (2026-12-06): keterangan Batu Segel GameDev sebelum Mr Rius
+        /// dikalahkan. Pemilik game meminta pemain langsung tahu bahwa batu ini
+        /// easter egg dan tidak dapat dijual.
+        /// </summary>
+        public const string GameDevSealInfoAwal =
+            "Easter egg dari game Mini Bar Heroes.\n" +
+            "Membuka Portal Rahasia.\n" +
+            "Tidak dapat dijual.";
 
         public static string SealDescription(SealStone s)
         {

@@ -448,6 +448,17 @@ namespace MiniBarHeroes
             return s != null ? s : Boss(GameConfig.DungeonCount);
         }
 
+        /// <summary>
+        /// Uji alfa (2026-12-06): ikon Penghargaan GameDev UNTAR, yaitu Batu Segel
+        /// GameDev dalam cincin emas berpita (Resources/Art/award_gamedev).
+        /// Bila berkasnya tidak ada, dipakai ikon Batu Segel GameDev.
+        /// </summary>
+        public static Sprite PenghargaanGameDev()
+        {
+            Sprite s = Find("award_gamedev");
+            return s != null ? s : SealStoneIcon(SealStone.GameDev);
+        }
+
         /// <summary>Gambar apa pun di Resources/Art menurut namanya (tanpa .png), atau null.</summary>
         public static Sprite Art(string key)
         {

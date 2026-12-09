@@ -41,6 +41,13 @@ namespace MiniBarHeroes
         /// </summary>
         public int count = 1;
 
+        /// <summary>
+        /// Uji alfa (2026-12-06): Batu Segel GameDev menjadi Penghargaan GameDev
+        /// UNTAR setelah Mr Rius dikalahkan. Diselaraskan oleh
+        /// PlayerProfile.RapikanRahasia dari status mrRiusKalah.
+        /// </summary>
+        public bool penghargaan;
+
         /// <summary>True bila tidak ada permata tersemat sama sekali.</summary>
         public bool NoGems
         {
@@ -102,6 +109,12 @@ namespace MiniBarHeroes
         public bool Permanen
         {
             get { return Kind == ItemKind.BatuSegel && Seal == SealStone.GameDev; }
+        }
+
+        /// <summary>Batu Segel GameDev yang sudah menjadi Penghargaan GameDev UNTAR.</summary>
+        public bool Penghargaan
+        {
+            get { return Permanen && penghargaan; }
         }
 
         // ============================================================
@@ -178,7 +191,7 @@ namespace MiniBarHeroes
                 case ItemKind.Gem:
                     return GameDatabase.RarityNames[rarity] + " " + GameDatabase.GemNames[gemType];
                 case ItemKind.BatuSegel:
-                    return GameDatabase.SealNames[seal];
+                    return Penghargaan ? GameDatabase.NamaPenghargaan : GameDatabase.SealNames[seal];
                 default:
                     return Chest == ChestType.Bos ? "Peti Harta Bos" : "Peti Harta Biasa";
             }
@@ -270,13 +283,16 @@ namespace MiniBarHeroes
         /// karena sudah tampil sebagai judul kotak info.
         /// </summary>
         /// <param name="infoRahasia">
-        /// True setelah Mr Rius dikalahkan: Batu Segel GameDev menampilkan
-        /// penjelasan easter egg. Sebelum itu keterangannya seperti Batu Segel biasa.
+        /// True setelah Mr Rius dikalahkan: batunya sudah menjadi Penghargaan
+        /// GameDev UNTAR. Uji alfa (2026-12-06): sebelum itu keterangannya sudah
+        /// menyebut easter egg dan bahwa batu tidak dapat dijual.
         /// </param>
         public string Tooltip(bool infoRahasia = false)
         {
-            if (Permanen && infoRahasia)
+            if (Permanen && (infoRahasia || penghargaan))
                 return GameDatabase.GameDevSealInfo + "\nKlik untuk membaca penjelasannya.";
+            if (Permanen)
+                return GameDatabase.GameDevSealInfoAwal;
 
             System.Text.StringBuilder sb = new System.Text.StringBuilder();
             if (Kind == ItemKind.Equipment && classBound)

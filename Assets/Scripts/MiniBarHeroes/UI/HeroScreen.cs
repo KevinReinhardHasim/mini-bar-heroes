@@ -139,10 +139,10 @@ namespace MiniBarHeroes
             tutup.onClick.RemoveAllListeners();
             tutup.onClick.AddListener(HideSealView);
 
-            Text judul = UIKit.Label(bg.transform, "Judul", "-" + GameDatabase.SealNames[(int)SealStone.GameDev] + "-",
-                                     22, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
+            Text judul = UIKit.Label(bg.transform, "Judul", "-" + GameDatabase.NamaPenghargaan + "-",
+                                     19, Color.white, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIKit.TopStretch(judul, 40f, 40f, 12f, 34f);
-            Text sub = UIKit.Label(bg.transform, "Kelas", "Tanda Easter Egg dan Hadiah Mr Rius", UITheme.FontSmall,
+            Text sub = UIKit.Label(bg.transform, "Kelas", "Kenang-kenangan dari GameDev UNTAR", UITheme.FontSmall,
                                    UITheme.Good, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIKit.TopStretch(sub, 20f, 20f, 46f, 18f);
 
@@ -155,7 +155,7 @@ namespace MiniBarHeroes
             sinar.raycastTarget = false;
             SceneTree.Comp<PutarPelan>(sinar);
 
-            Image batu = UIKit.NewImage(bg.transform, "Batu", SpriteFactory.SealStoneIcon(SealStone.GameDev), Color.white);
+            Image batu = UIKit.NewImage(bg.transform, "Batu", SpriteFactory.PenghargaanGameDev(), Color.white);
             UIKit.Place(batu.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0.5f, 0.5f),
                         new Vector2(0f, -190f), new Vector2(210f, 210f));
             batu.preserveAspect = true;
@@ -639,6 +639,8 @@ namespace MiniBarHeroes
 
             _actName = UIKit.WrapLabel(Body, "", UITheme.FontSmall, UITheme.TextDim, TextAnchor.MiddleLeft);
             UIKit.TopLeft(_actName, 110f, RowY, w - 110f - 170f, 32f);
+            _actName.resizeTextMinSize = 8;
+            _actName.resizeTextMaxSize = UITheme.FontSmall;
 
             _actionMain = UIKit.TextButton(Body, "PASANG", UITheme.FontSmall,
                                            delegate { DoMainAction(); }, true);
@@ -1001,6 +1003,8 @@ namespace MiniBarHeroes
 
             int jumlah = Profile.CountOf(it.uid);
             _actName.text  = jumlah > 1 ? it.DisplayName() + "  x" + jumlah : it.DisplayName();
+            // Uji alfa: nama Penghargaan GameDev UNTAR panjang, jadi tulisannya diperkecil agar muat.
+            _actName.resizeTextForBestFit = it.Penghargaan;
             _actName.color = it.TierColor();
 
             // Konfirmasi jual berlaku untuk satu tumpukan saja.

@@ -203,6 +203,7 @@ namespace MiniBarHeroes
             it.uid   = nextUid++;
             it.order = it.uid;
             it.count = 1;
+            it.penghargaan = mrRiusKalah;
             inventory.Add(it);
             return true;
         }
@@ -213,9 +214,14 @@ namespace MiniBarHeroes
             int ada = CountSeal(SealStone.GameDev);
             if (ada > 0) batuGameDev = true;
 
-            // Batu Segel GameDev memakai bingkai Mistis seperti Batu Segel lain.
+            // Batu Segel GameDev memakai bingkai Mistis seperti Batu Segel lain, dan
+            // menjadi Penghargaan GameDev UNTAR setelah Mr Rius kalah (uji alfa).
             for (int i = 0; i < inventory.Count; i++)
-                if (inventory[i].Permanen) inventory[i].rarity = (int)Rarity.Mistis;
+                if (inventory[i].Permanen)
+                {
+                    inventory[i].rarity = (int)Rarity.Mistis;
+                    inventory[i].penghargaan = mrRiusKalah;
+                }
             if (batuGameDev && ada == 0) BeriBatuGameDev();
             while (CountSeal(SealStone.GameDev) > 1)
             {

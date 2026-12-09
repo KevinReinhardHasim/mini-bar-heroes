@@ -6,11 +6,12 @@ namespace MiniBarHeroes
     /// <summary>
     /// Jendela kecil easter egg GameDev (2026-12-02), tampil sendirian di tengah:
     ///
-    /// - Temuan: Batu Segel GameDev baru saja jatuh di tahap 3-3 Sulit. Tombolnya
-    ///   langsung membuka tab Portal Rahasia.
+    /// - Temuan: Batu Segel GameDev baru saja didapat (uji alfa: simpul 3-3 di peta
+    ///   Sulit diklik cepat 3 kali). Pemain diberi tahu bahwa batu ini easter egg
+    ///   dari game ini dan tidak dapat dijual. Tombolnya membuka Portal Rahasia.
     /// - Menang: Mr Rius dikalahkan untuk pertama kali. Hadiahnya Tema Hijau
-    ///   GameDev untuk seluruh panel menu, dan Batu Segel GameDev yang tetap
-    ///   disimpan serta kini bisa diklik untuk membaca penjelasannya.
+    ///   GameDev untuk seluruh panel menu, dan batunya berubah menjadi
+    ///   Penghargaan GameDev UNTAR, kenang-kenangan dari GameDev UNTAR.
     /// </summary>
     public class RahasiaScreen : UIScreen
     {
@@ -34,7 +35,7 @@ namespace MiniBarHeroes
 
             Image card = UIKit.Card(_grupTemuan, "Kartu");
             UIKit.TopLeft(card, 0f, 0f, w, 250f);
-            Text t1 = UIKit.Label(card.transform, "Judul", "Kamu menemukan batu langka!", UITheme.FontHeader,
+            Text t1 = UIKit.Label(card.transform, "Judul", "Kamu menemukan easter egg!", UITheme.FontHeader,
                                   UITheme.Gold, TextAnchor.MiddleCenter, FontStyle.Bold);
             UIKit.TopStretch(t1, 10f, 10f, 8f, 22f);
 
@@ -115,18 +116,18 @@ namespace MiniBarHeroes
             UIKit.TopLeft(hadiahSub, 98f, 180f, w - 108f, 16f);
             Pindah(hadiahSub, new Vector2(98f, -222f), new Vector2(w - 108f, 16f), new Vector2(98f, -180f), new Vector2(w - 108f, 16f));
 
-            // Hadiah kedua: Batu Segel GameDev tetap disimpan dan kini bisa dibaca penjelasannya.
+            // Hadiah kedua: Batu Segel GameDev menjadi Penghargaan GameDev UNTAR (uji alfa).
             Image ubinBatu = UIKit.Slot(card2.transform, "UbinBatu");
             UIKit.TopLeft(ubinBatu, 44f, 204f, 44f, 44f);
-            Image ikonBatu = UIKit.NewImage(ubinBatu.transform, "Ikon", SpriteFactory.SealStoneIcon(SealStone.GameDev),
+            Image ikonBatu = UIKit.NewImage(ubinBatu.transform, "Ikon", SpriteFactory.PenghargaanGameDev(),
                                             Color.white);
             UIKit.Stretch(ikonBatu, 3f, 3f, 3f, 3f);
             ikonBatu.preserveAspect = true;
             ikonBatu.raycastTarget = false;
-            Text namaBatu = UIKit.Label(card2.transform, "NamaBatu", GameDatabase.SealNames[(int)SealStone.GameDev],
+            Text namaBatu = UIKit.Label(card2.transform, "NamaBatu", GameDatabase.NamaPenghargaan,
                                         UITheme.FontBody, UITheme.Good, TextAnchor.MiddleLeft, FontStyle.Bold);
             UIKit.TopLeft(namaBatu, 98f, 206f, w - 108f, 20f);
-            Text subBatu = UIKit.Label(card2.transform, "KeteranganBatu", "Tetap milikmu, kini bisa diklik di Tas",
+            Text subBatu = UIKit.Label(card2.transform, "KeteranganBatu", "Kenang-kenangan dari GameDev UNTAR",
                                        UITheme.FontTiny, UITheme.TextDim);
             UIKit.TopLeft(subBatu, 98f, 228f, w - 108f, 16f);
 
@@ -162,12 +163,13 @@ namespace MiniBarHeroes
             _grupMenang.gameObject.SetActive(_mode == Mode.Menang);
             if (TitleText != null) TitleText.text = _mode == Mode.Temuan ? "TEMUAN RAHASIA" : "MENANG!";
 
-            // Penjelasan easter egg sengaja belum diberikan sebelum Mr Rius kalah.
-            _teksTemuan.text = "Batu segel misterius ini membuka Portal Rahasia. " +
-                               "Lihat tab barunya di menu Portal.";
+            // Uji alfa (2026-12-06): pemain langsung diberi tahu bahwa batu ini
+            // easter egg dari game ini dan tidak dapat dijual.
+            _teksTemuan.text = "Batu ini adalah easter egg dari game Mini Bar Heroes dan tidak dapat dijual. " +
+                               "Batu ini membuka Portal Rahasia di menu Portal.";
 
-            _teksMenang.text = "Ganti tema kapan saja di Pengaturan, tab Umum. Klik " +
-                               GameDatabase.SealNames[(int)SealStone.GameDev] + " di Tas untuk membaca penjelasannya.";
+            _teksMenang.text = "Klik " + GameDatabase.NamaPenghargaan + " di Tas untuk membaca penjelasannya. " +
+                               "Ganti tema di Pengaturan, tab Umum.";
         }
     }
 }

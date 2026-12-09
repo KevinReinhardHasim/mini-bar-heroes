@@ -231,7 +231,7 @@ namespace MiniBarHeroes
                               "   Serangan " + UIKit.FormatNumber(Mathf.RoundToInt(st.Attack));
             _secretChip1.text = "Butuh " + GameDatabase.SealNames[(int)SealStone.GameDev] +
                                 "\nBatu tidak terpakai";
-            _secretChip2.text = kalah ? "Hadiah didapat: Tema Hijau\ndan " + GameDatabase.SealNames[(int)SealStone.GameDev]
+            _secretChip2.text = kalah ? "Hadiah didapat: Tema Hijau\ndan " + GameDatabase.NamaPenghargaan
                                       : "Hadiah menang pertama:\nTema Hijau GameDev";
             _secretRius.color = kalah ? new Color(0.55f, 0.6f, 0.58f, 1f) : Color.white;
 
@@ -418,7 +418,52 @@ namespace MiniBarHeroes
                 App.Toast("Tahap " + _act + "-" + stage + " masih terkunci.", UITheme.Bad);
                 return;
             }
+            if (TrikRahasia(_act, stage, diff))
+            {
+                KlikRahasia(_act, stage, diff);
+                return;
+            }
             App.RequestStage(_act, stage, diff);
+        }
+
+        // ── Easter egg uji alfa (2026-12-06) ──────────────────────────
+        // Simpul tahap 3-3 di peta Sulit yang diklik cepat 3 kali menjatuhkan
+        // Batu Segel GameDev, sekali saja. Selama batunya belum didapat, klik
+        // pada simpul itu ditunda sebentar untuk menunggu klik berikutnya; bila
+        // tidak ada klik lagi, tahapnya dimulai seperti biasa.
+        int _klikRahasia;
+        float _klikTerakhir = -10f;
+        Coroutine _tundaMulai;
+
+        bool TrikRahasia(int act, int stage, Difficulty diff)
+        {
+            return act == GameConfig.RahasiaBabak && stage == GameConfig.RahasiaTahap &&
+                   diff == GameConfig.RahasiaKesulitan && !Profile.batuGameDev;
+        }
+
+        void KlikRahasia(int act, int stage, Difficulty diff)
+        {
+            float now = Time.unscaledTime;
+            _klikRahasia = now - _klikTerakhir <= GameConfig.JedaKlikRahasia ? _klikRahasia + 1 : 1;
+            _klikTerakhir = now;
+            if (_tundaMulai != null) { App.StopCoroutine(_tundaMulai); _tundaMulai = null; }
+
+            if (_klikRahasia >= GameConfig.KlikRahasia)
+            {
+                _klikRahasia = 0;
+                _klikTerakhir = -10f;
+                App.Battle.BeriBatuGameDev(Vector3.zero);
+                return;
+            }
+            _tundaMulai = App.StartCoroutine(TundaMulai(act, stage, diff));
+        }
+
+        System.Collections.IEnumerator TundaMulai(int act, int stage, Difficulty diff)
+        {
+            yield return new WaitForSecondsRealtime(GameConfig.JedaKlikRahasia);
+            _tundaMulai = null;
+            _klikRahasia = 0;
+            App.RequestStage(act, stage, diff);
         }
 
         // ============================================================

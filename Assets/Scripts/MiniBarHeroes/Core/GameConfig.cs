@@ -329,12 +329,15 @@ namespace MiniBarHeroes
             "Pejongkoran"
         };
 
-        /// <summary>Nama sementara bos, sampai pemilik permainan menetapkan nama tokohnya.</summary>
+        /// <summary>
+        /// Nama bos tiap babak, sesuai tokoh VOC yang menjadi referensinya (2026-12-04):
+        /// Babak 1 Jan Pieterszoon Coen, Babak 2 François Tack, Babak 3 Johannes Camphuys.
+        /// </summary>
         public static readonly string[] BossNames =
         {
-            "Bos Babak 1",
-            "Bos Babak 2",
-            "Bos Babak 3"
+            "Jan Pieterszoon Coen",
+            "François Tack",
+            "Johannes Camphuys"
         };
 
         public static readonly int[] DifficultyDrop = { 100, 300, 500 };
@@ -495,32 +498,28 @@ namespace MiniBarHeroes
         // ============================================================
         //  Easter egg GameDev: Batu Segel GameDev dan Mr Rius (2026-12-02)
         //
-        //  Ketentuan pemilik game:
-        //  - Batu Segel GameDev hanya jatuh di tahap 3-3 tingkat Sulit, dengan
-        //    peluang 1/10 dari peluang Batu Segel biasa. Batu Segel biasa jatuh
-        //    lewat Peti Harta: 35% peti x 10% isi Batu Segel = 3,5% per musuh,
-        //    jadi Batu Segel GameDev 0,35% per musuh yang dikalahkan.
-        //  - Batunya permanen: tidak bisa dijual, tidak hilang saat dipakai, dan
-        //    hanya didapat sekali.
+        //  Ketentuan pemilik game untuk versi uji alfa (diubah 2026-12-06):
+        //  - Batu Segel GameDev jatuh saat simpul tahap 3-3 di peta Portal
+        //    tingkat Sulit diklik cepat 3 kali (tahapnya harus sudah terbuka).
+        //    Klik biasa sekali tetap memulai tahap. Batunya hanya didapat sekali.
+        //  - Saat didapat, jendela Temuan Rahasia memberi tahu bahwa batu ini
+        //    easter egg dari game ini dan tidak dapat dijual.
+        //  - Batunya permanen: tidak bisa dijual, tidak hilang saat dipakai.
         //  - Mr Rius dua kali lebih kuat daripada bos Babak 3 tingkat Sulit.
         //  - Mr Rius hanya bisa dikalahkan sekali; bila kalah, pemain boleh masuk
-        //    lagi. Hadiah kemenangannya hanya Tema Hijau GameDev untuk seluruh
-        //    panel menu, dan Batu Segel GameDev yang tetap disimpan sebagai bagian
-        //    hadiah. Penjelasan easter egg pada batunya baru bisa dibaca setelah
-        //    menang; sebelumnya batu tampil seperti Batu Segel biasa.
+        //    lagi. Hadiah kemenangannya Tema Hijau GameDev untuk seluruh panel
+        //    menu, dan batunya berubah menjadi Penghargaan GameDev UNTAR, award
+        //    kenang-kenangan dari GameDev UNTAR.
         // ============================================================
         public const int        RahasiaBabak     = 3;
         public const int        RahasiaTahap     = 3;
         public const Difficulty RahasiaKesulitan = Difficulty.Hard;
 
-        /// <summary>Peluang Batu Segel GameDev dibanding Batu Segel biasa.</summary>
-        public const float RahasiaFaktorSegel = 0.1f;
+        /// <summary>Jumlah klik cepat pada simpul 3-3 Sulit untuk menjatuhkan Batu Segel GameDev.</summary>
+        public const int   KlikRahasia     = 3;
 
-        /// <summary>Peluang Batu Segel GameDev jatuh dari satu musuh di tahap 3-3 Sulit.</summary>
-        public static float PeluangBatuGameDev
-        {
-            get { return ChestDropChanceRegular * ChestContentWeights[2] * RahasiaFaktorSegel; }
-        }
+        /// <summary>Jarak terlama antarklik (detik nyata) agar masih dihitung klik beruntun.</summary>
+        public const float JedaKlikRahasia = 0.4f;
 
         public const string MrRiusNama = "Mr Rius";
 

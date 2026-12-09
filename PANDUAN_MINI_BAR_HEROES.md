@@ -1540,3 +1540,39 @@ Objek scene baru: `Tulisan` di bawah setiap `Bendera1..10/Kain` (10 objek, lewat
 - Buku Manual: hal. 9 (gambar Portal baru, penunjuk 3 dan 4 dipindah), hal. 12 (tiga ikon Batu Segel), hal. 14 (ikon Batu
   Segel Senja di gambar Kubus Jual). Teks manual tidak diubah.
 - Draf skripsi 4.5: butir 33 dan 34 di 3.2.5 beserta Tabel 3.61-3.62 dan Gambar 3.87-3.90; bagian lain tidak diubah.
+
+## 37. Proyek uji alfa: turun tingkat dan easter egg mudah (2026-12-06)
+
+Sejak 2026-12-04 proyek ini (`Mini Bar Heroes uji alfa`) adalah salinan terpisah dari proyek utama, dengan simbol
+`MBH_ALFA` di Player Settings, sehingga tombol Play di Editor memakai simpanan `minibarheroes_alfa.json` dan Panel
+Penguji. Perubahan di bawah ini hanya ada di proyek uji alfa; proyek utama tidak berubah.
+
+Permintaan pemilik game:
+
+| Bagian | Sebelumnya | Sekarang (uji alfa) |
+|---|---|---|
+| Panel Penguji, Tingkat pahlawan | +1, +5, Tk 40; hanya saat Mode Uji | -5, -1, +1, +5, Tk 40; bisa tanpa Mode Uji dan langsung tersimpan di simpanan yang sedang dipakai |
+| Batu Segel GameDev | Jatuh 0,35% per musuh di tahap 3-3 Sulit | Jatuh saat simpul 3-3 di peta Portal tingkat Sulit diklik cepat 3 kali (jeda antarklik paling lama 0,4 detik); tahapnya harus sudah terbuka; sekali saja |
+| Klik biasa simpul 3-3 Sulit | Langsung memulai tahap | Tetap memulai tahap, setelah jeda 0,4 detik selama batunya belum didapat |
+| Jendela Temuan Rahasia | Tidak menjelaskan easter egg | "Kamu menemukan easter egg!": batu ini easter egg dari game Mini Bar Heroes dan tidak dapat dijual |
+| Keterangan batu sebelum Mr Rius kalah | Seperti Batu Segel biasa | Easter egg, membuka Portal Rahasia, tidak dapat dijual |
+| Setelah Mr Rius kalah | Batu tetap bernama Batu Segel GameDev | Menjadi **Penghargaan GameDev UNTAR**: ikon medali (cincin emas, pita hijau) `Resources/Art/award_gamedev.png`, keterangan kenang-kenangan dari GameDev UNTAR, tetap tidak bisa dijual |
+| Kekuatan Mr Rius | 2x bos Babak 3 Sulit | Tetap |
+
+Berkas yang diubah: `Penguji/Penguji.cs`, `Penguji/PanelPenguji.cs`, `UI/PortalScreen.cs`, `UI/RahasiaScreen.cs`,
+`UI/HeroScreen.cs`, `UI/UIKit.cs`, `Presentation/SpriteFactory.cs`, `Core/ItemInstance.cs` (isian `penghargaan`),
+`Core/PlayerProfile.cs` (`RapikanRahasia` menyelaraskan `penghargaan` dengan `mrRiusKalah`), `Core/GameDatabase.cs`,
+`Core/GameConfig.cs` (`KlikRahasia`, `JedaKlikRahasia`; peluang jatuh acak dihapus), `Battle/BattleManager.cs`, dan
+pemeriksa otomatis. Objek scene baru lewat *Perbarui Kerangka Scene*: `Btn_-5`, `Btn_-1` pada setiap baris tingkat dan
+`InfoTanpaModeUji` pada kartu Tingkat pahlawan.
+
+### Hasil uji
+
+- Pemeriksa otomatis lulus, termasuk pemeriksaan baru: klik rahasia 3 kali, gambar `award_gamedev`, keterangan batu
+  sebelum dan sesudah Mr Rius kalah, nama Penghargaan GameDev UNTAR, dan pengalaman awal setiap tingkat 1-40.
+- Uji play-mode (simpanan dialihkan ke berkas uji, simpanan asli dicek md5): tingkat turun 38 ke 33 dan 40 ke 39 tanpa
+  Mode Uji; satu klik simpul 3-3 Sulit memulai tahap 3-3 Sulit tanpa batu; klik cepat 3 kali menjatuhkan batu dan
+  membuka Temuan Rahasia tanpa memulai tahap; setelah Mr Rius kalah batunya menjadi Penghargaan GameDev UNTAR. Tidak ada
+  galat. Pratinjau: `GAME SKRIPSI/_shots/uji_alfa_easter_egg`.
+- Build `Game prototype/mini bar heroes 2026-10-21 uji alfa` dibuat ulang dari proyek ini, dan
+  `mini bar heroes terupdate alfa.zip` dibuat ulang dari folder build tersebut.

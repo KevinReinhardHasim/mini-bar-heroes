@@ -718,7 +718,8 @@ namespace MiniBarHeroes
             {
                 case ItemKind.Equipment: return SpriteFactory.EquipIcon(item.Slot, item.Klass);
                 case ItemKind.Gem:       return SpriteFactory.Gem(item.Gem);
-                case ItemKind.BatuSegel: return SpriteFactory.SealStoneIcon(item.Seal);
+                case ItemKind.BatuSegel: return item.Penghargaan ? SpriteFactory.PenghargaanGameDev()
+                                                                 : SpriteFactory.SealStoneIcon(item.Seal);
                 default:                 return SpriteFactory.Chest(item.Chest);
             }
         }

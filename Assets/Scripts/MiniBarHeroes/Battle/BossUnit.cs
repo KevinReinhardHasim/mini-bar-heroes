@@ -6,7 +6,7 @@ namespace MiniBarHeroes
 {
     /// <summary>
     /// Bos stage ke-10. Satu tipe mekanik dengan tiga wujud, satu untuk tiap
-    /// babak Batavia (Bos Babak 1, 2, dan 3).
+    /// babak Batavia (Jan Pieterszoon Coen, François Tack, dan Johannes Camphuys).
     ///
     /// Bos menyerang dari jarak jauh dan tidak pernah berpindah tempat. FSM-nya
     /// memiliki lima state: Entrance, Assess, Basic Attack, Ledakan, dan Dead.

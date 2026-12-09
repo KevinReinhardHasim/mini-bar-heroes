@@ -390,12 +390,15 @@ public static class MiniBarHeroesValidator
     static void CheckBatavia()
     {
         string[] babak = { "Benteng Holandia", "Teluk Banten", "Pejongkoran" };
+        string[] bos = { "Jan Pieterszoon Coen", "François Tack", "Johannes Camphuys" };
         for (int d = 0; d < 3; d++)
         {
             if (GameConfig.DungeonNames[d] != babak[d])
                 Fail("Nama babak " + (d + 1) + " " + GameConfig.DungeonNames[d] + ", harusnya " + babak[d]);
-            if (GameConfig.BossNames[d] != "Bos Babak " + (d + 1))
-                Fail("Nama bos babak " + (d + 1) + " " + GameConfig.BossNames[d]);
+            if (GameConfig.BossNames[d] != bos[d])
+                Fail("Nama bos babak " + (d + 1) + " " + GameConfig.BossNames[d] + ", harusnya " + bos[d]);
+            if (KisahDatabase.NamaTokoh("bos_" + (d + 1), "") != bos[d])
+                Fail("Nama bos babak " + (d + 1) + " di kisah.json tidak sama dengan " + bos[d]);
         }
         Debug.Log("[MBH] OK  Babak Batavia: " + string.Join(", ", GameConfig.DungeonNames));
 
@@ -532,9 +535,11 @@ public static class MiniBarHeroesValidator
         Near("Nyawa Mr Rius = 2x bos Babak 3 Sulit", mr.MaxHp, bos3.MaxHp * 2f);
         Near("Serangan Mr Rius = 2x bos Babak 3 Sulit", mr.Attack, bos3.Attack * 2f);
 
-        float biasa = GameConfig.ChestDropChanceRegular * GameConfig.ChestContentWeights[2];
-        Near("Peluang Batu Segel GameDev (permil) = 1/10 Batu Segel biasa", GameConfig.PeluangBatuGameDev * 1000f,
-             biasa * 100f);
+        // Uji alfa (2026-12-06): batunya didapat dengan klik cepat 3 kali simpul 3-3 Sulit.
+        Near("Klik rahasia pada simpul 3-3 Sulit", GameConfig.KlikRahasia, 3);
+        if (GameConfig.JedaKlikRahasia < 0.2f || GameConfig.JedaKlikRahasia > 0.8f)
+            Fail("Jeda klik rahasia harus 0,2..0,8 detik.");
+        if (Resources.Load<Sprite>("Art/award_gamedev") == null) Fail("Gambar award_gamedev belum ada.");
 
         PlayerProfile p = PlayerProfile.CreateNew();
         // Peti Harta tidak pernah menumpuk, jadi 150 peti membuat Tas penuh.
@@ -549,15 +554,22 @@ public static class MiniBarHeroesValidator
         if (batu == null || batu.SellValue() != 0) Fail("Batu Segel GameDev harus permanen dan tidak bisa dijual.");
         if (batu != null)
         {
-            // Sebelum Mr Rius kalah batunya seperti Batu Segel biasa; penjelasan
-            // easter egg dan statusnya sebagai hadiah baru muncul setelah menang.
+            // Uji alfa (2026-12-06): sejak didapat, keterangannya menyebut easter egg dan
+            // tidak dapat dijual; setelah Mr Rius kalah batunya menjadi Penghargaan GameDev UNTAR.
             string sebelum = batu.Tooltip(false), sesudah = batu.Tooltip(true);
-            if (sebelum.IndexOf("easter egg", System.StringComparison.OrdinalIgnoreCase) >= 0)
-                Fail("Keterangan Batu Segel GameDev membocorkan easter egg sebelum Mr Rius kalah.");
-            if (sesudah.IndexOf("easter egg", System.StringComparison.OrdinalIgnoreCase) < 0 ||
-                sesudah.IndexOf("hadiah", System.StringComparison.OrdinalIgnoreCase) < 0)
-                Fail("Keterangan Batu Segel GameDev setelah Mr Rius kalah belum menyebut easter egg dan hadiah.");
+            if (sebelum.IndexOf("easter egg", System.StringComparison.OrdinalIgnoreCase) < 0 ||
+                sebelum.IndexOf("tidak dapat dijual", System.StringComparison.OrdinalIgnoreCase) < 0)
+                Fail("Keterangan Batu Segel GameDev belum menyebut easter egg dan tidak dapat dijual.");
+            if (sesudah.IndexOf("GameDev UNTAR", System.StringComparison.OrdinalIgnoreCase) < 0)
+                Fail("Keterangan setelah Mr Rius kalah belum menyebut kenang-kenangan GameDev UNTAR.");
             if (batu.Tier != Rarity.Mistis) Fail("Batu Segel GameDev harus berbingkai Mistis seperti Batu Segel lain.");
+            if (batu.Penghargaan || batu.DisplayName() != "Batu Segel GameDev")
+                Fail("Batu Segel GameDev belum boleh menjadi penghargaan sebelum Mr Rius kalah.");
+            p.mrRiusKalah = true;
+            p.RapikanRahasia();
+            if (!batu.Penghargaan || batu.DisplayName() != GameDatabase.NamaPenghargaan)
+                Fail("Setelah Mr Rius kalah, batunya harus menjadi " + GameDatabase.NamaPenghargaan + ".");
+            if (batu.SellValue() != 0) Fail("Penghargaan GameDev UNTAR tidak boleh bisa dijual.");
         }
 
         PlayerProfile g = PlayerProfile.CreateNew();
@@ -576,6 +588,13 @@ public static class MiniBarHeroesValidator
         t.settings.tema = GameConfig.TemaHijau;
         t.RapikanRahasia();
         Near("Tema Hijau terkunci sebelum Mr Rius kalah", t.settings.tema, GameConfig.TemaKlasik);
+
+        // Uji alfa (2026-12-06): tombol naik/turun tingkat memakai awal tingkat tujuan.
+        for (int lv = 1; lv <= GameConfig.MaxHeroLevel; lv++)
+        {
+            float e = Mathf.Min(GameConfig.MaxCumulativeExp, GameConfig.CumulativeExp(lv) + 1f);
+            if (GameConfig.LevelForExp(e) != lv) { Fail("Pengalaman awal Tingkat " + lv + " terbaca sebagai Tingkat " + GameConfig.LevelForExp(e) + "."); break; }
+        }
 
         if (_fail == gagalAwal) Debug.Log("[MBH] OK  Ensiklopedia, tema, dan easter egg GameDev");
     }

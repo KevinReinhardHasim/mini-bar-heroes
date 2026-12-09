@@ -446,6 +446,12 @@ namespace MiniBarHeroes
                 Text nm = UIKit.Label(miniCard.transform, "NamaTokoh" + i, "", UITheme.FontTiny, UITheme.TextDim,
                                       TextAnchor.MiddleCenter, FontStyle.Bold);
                 UIKit.TopLeft(nm, 10f + i * (mw + 8f), 75f, mw, 16f);
+                // Nama bos yang panjang (mis. Jan Pieterszoon Coen) mengecil agar tetap satu baris di kotaknya.
+                nm.horizontalOverflow    = HorizontalWrapMode.Wrap;
+                nm.verticalOverflow      = VerticalWrapMode.Truncate;
+                nm.resizeTextForBestFit  = true;
+                nm.resizeTextMinSize     = 8;
+                nm.resizeTextMaxSize     = UITheme.FontTiny;
                 _actMini[i] = icon;
                 _actMiniName[i] = nm;
             }

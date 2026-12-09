@@ -2,27 +2,27 @@
   "catatan": "Tempel naskah pada kolom \"kisah\". Jangan ubah kolom \"id\". Baris baru ditulis \\n. Kolom \"gambar\" pada bagian desain adalah nama berkas di Assets/Resources/Art tanpa .png. Desain yang \"rahasia\": true baru tampil setelah Mr Rius dikalahkan.",
 
   "pahlawan": [
-    { "id": "Tanker",  "nama": "Kapitan Jonker", "kisah": "" },
-    { "id": "Thrower", "nama": "Sultan Agung",   "kisah": "" },
-    { "id": "Warrior", "nama": "Sultan Ageng",   "kisah": "" }
+    { "id": "Tanker",  "nama": "Kapitan Jonker", "kisah": "Kapitan Jonker, bernama asli Jonas Silay, adalah panglima perang dari Pulau Manipa, Maluku, yang mengabdi sebagai serdadu VOC pada pertengahan hingga akhir abad ke-17.\n\nIa dikenal sangat berani, ahli bertempur jarak dekat, dan memimpin pasukan elite Ambon dalam berbagai ekspedisi, mulai dari penaklukan Makassar, penumpasan pemberontakan Trunojoyo, hingga perang saudara di Banten." },
+    { "id": "Thrower", "nama": "Sultan Agung",   "kisah": "Raden Mas Jatmika atau Sultan Agung Hanyakrakusuma (memerintah 1613–1645) adalah penguasa terbesar Kesultanan Mataram Islam yang menyatukan hampir seluruh tanah Jawa.\n\nKarena VOC dianggap mengancam kedaulatan dan memonopoli perdagangan di pesisir utara Jawa, ia melancarkan dua serangan besar ke Batavia pada tahun 1628 dan 1629." },
+    { "id": "Warrior", "nama": "Sultan Ageng",   "kisah": "Abdul Fathi Abdul Fattah atau Sultan Ageng Tirtayasa (memerintah 1651–1683) membawa Kesultanan Banten ke puncak kejayaan sebagai kekuatan maritim yang menentang keras monopoli VOC.\n\nIa membuka perdagangan bebas bagi pedagang Inggris, Prancis, Denmark, Tiongkok, hingga Arab, serta membangun jaringan irigasi di Tirtayasa untuk menopang pangan dan ekonomi Banten." }
   ],
 
   "babak": [
-    { "id": "1", "nama": "Benteng Holandia", "kisah": "" },
-    { "id": "2", "nama": "Teluk Banten",     "kisah": "" },
-    { "id": "3", "nama": "Pejongkoran",      "kisah": "" }
+    { "id": "1", "nama": "Benteng Holandia", "kisah": "Benteng Holandia dibangun Jan Pieterszoon Coen di sisi timur muara Sungai Ciliwung sebagai bagian dari pertahanan Kastil Batavia. Benteng ini menjadi pos pengintai sekaligus garis depan VOC saat pasukan Mataram di bawah Tumenggung Baurekso dan Pangeran Mandurareja berulang kali mencoba menjebolnya pada 1628 dan 1629.\n\nSerangan Mataram akhirnya gagal setelah lumbung beras mereka di Karawang dan Tegal dibakar mata-mata VOC, tetapi Batavia sempat berada di ujung tanduk." },
+    { "id": "2", "nama": "Teluk Banten",     "kisah": "Teluk Banten adalah urat nadi kejayaan Banten. Dari teluk ini armada niaga dan kapal perang Sultan Ageng mengangkut lada, komoditas primadona dunia saat itu, sekaligus memblokade dan menyerang kapal-kapal VOC yang menuju Batavia.\n\nVOC berulang kali memblokade teluk ini, lalu memanfaatkan konflik antara Sultan Ageng dan putranya, Sultan Haji, pada tahun 1682 untuk merebut kendalinya." },
+    { "id": "3", "nama": "Pejongkoran",      "kisah": "Atas jasa militernya, Kapitan Jonker beserta prajurit dan keluarganya dianugerahi tanah luas di pesisir utara Batavia, kini wilayah Marunda dan Cilincing, Jakarta Utara. Permukiman komunitas Ambon ini dikenal sebagai Pejongkoran, dari pelafalan lokal nama Jonker.\n\nPengaruhnya yang terlalu besar memicu kecurigaan VOC setelah terbunuhnya Kapten François Tack di Kartasura. Jonker dituduh merencanakan pemberontakan dan tewas dalam penyergapan di Pejongkoran pada tahun 1689." }
   ],
 
   "tokoh": [
     { "id": "musuh_dekat_1", "nama": "Musuh Jarak Dekat", "kisah": "" },
     { "id": "musuh_jauh_1",  "nama": "Musuh Jarak Jauh",  "kisah": "" },
-    { "id": "bos_1",         "nama": "Bos Babak 1",       "kisah": "" },
+    { "id": "bos_1",         "nama": "Jan Pieterszoon Coen", "kisah": "Jan Pieterszoon Coen adalah Gubernur Jenderal VOC pada tahun 1619–1623 dan 1627–1629.\n\nIa memimpin Batavia ketika pasukan Mataram menyerang pada tahun 1628 dan 1629, dan wafat karena kolera pada 20 September 1629 di tengah serangan tersebut." },
     { "id": "musuh_dekat_2", "nama": "Musuh Jarak Dekat", "kisah": "" },
     { "id": "musuh_jauh_2",  "nama": "Musuh Jarak Jauh",  "kisah": "" },
-    { "id": "bos_2",         "nama": "Bos Babak 2",       "kisah": "" },
+    { "id": "bos_2",         "nama": "François Tack",     "kisah": "Kapten François Tack adalah komandan pasukan VOC dalam Perang Banten, menggantikan Isaac de Saint Martin. Bersama Kapitan Jonker, ia juga pernah berperang melawan Trunojoyo pada tahun 1679–1680.\n\nTack kemudian memimpin utusan VOC ke istana Amangkurat II di Kartasura dan terbunuh oleh Surapati pada tahun 1686." },
     { "id": "musuh_dekat_3", "nama": "Musuh Jarak Dekat", "kisah": "" },
     { "id": "musuh_jauh_3",  "nama": "Musuh Jarak Jauh",  "kisah": "" },
-    { "id": "bos_3",         "nama": "Bos Babak 3",       "kisah": "" },
+    { "id": "bos_3",         "nama": "Johannes Camphuys", "kisah": "Johannes Camphuys adalah Gubernur Jenderal VOC pada tahun 1684–1691.\n\nPada masa jabatannya, pemerintah tertinggi VOC di Batavia mengirim pasukan ke Marunda pada tahun 1689 untuk menangkap Kapitan Jonker, yang berakhir dengan gugurnya Jonker." },
     { "id": "mr_rius",       "nama": "Mr Rius",           "kisah": "Mr Rius adalah Darius Andana Haris, dosen pembimbing dari pembuat game Mini Bar Heroes sekaligus dosen GAMEDEV. Di DC GAMEDEV, beliau dikenal dengan julukan KAMISAMA.\n\nKini beliau menunggu di Portal Rahasia sebagai bos rahasia, menantang siapa saja yang berhasil menemukan Batu Segel GameDev." }
   ],
 
