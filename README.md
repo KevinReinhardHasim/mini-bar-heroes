@@ -6,7 +6,7 @@ Fakultas Teknologi Informasi, Universitas Tarumanagara.
 
 | | |
 |---|---|
-| **Penyusun** | Kevin Reinhard M. Hasim |
+| **Penyusun** | Kevin Reinhard Hasim |
 | **NPM** | 535230132 |
 | **Program studi** | Teknik Informatika, FTI Universitas Tarumanagara |
 | **Mesin permainan** | Unity 6000.3.20f1 (C#) |
@@ -245,7 +245,7 @@ implementation guide is [PANDUAN_MINI_BAR_HEROES.md](PANDUAN_MINI_BAR_HEROES.md)
 
 ## Penulis
 
-Kevin Reinhard M. Hasim · [GitHub](https://github.com/KevinReinhardHasim) ·
+Kevin Reinhard Hasim · [GitHub](https://github.com/KevinReinhardHasim) ·
 [LinkedIn](https://www.linkedin.com/in/kevinreinhardmhasim/) ·
 [Portofolio](https://kevinreinhardhasim.github.io)
 
